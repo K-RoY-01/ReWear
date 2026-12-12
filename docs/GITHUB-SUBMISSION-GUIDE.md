@@ -96,6 +96,26 @@ If `.env` ever appears as untracked-but-added, stop and run `git rm --cached .en
 
 ## 2. Step 1 — put the real project on GitHub (this week)
 
+First, confirm you are in an existing repository — expect a commit count of 20-ish:
+
+```
+git rev-parse --is-inside-work-tree
+```
+
+If that reports *not a git repository*, create one and commit the project in one go, then continue:
+
+```
+git init
+```
+
+```
+git add -A
+```
+
+```
+git commit -m "chore: import ReWear v1.0 source, tests and documentation"
+```
+
 The remote already has one commit, so this push must replace it. Your local history is the true
 history; the remote stub is not.
 
