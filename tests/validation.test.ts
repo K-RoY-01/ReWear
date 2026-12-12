@@ -5,6 +5,7 @@ import {
   clothingItemSchema,
   listingSchema,
   requestSchema,
+  analysisReviewSchema,
 } from '@/lib/validation';
 
 /** Form validation must reject bad input before it ever reaches the API. */
@@ -116,5 +117,42 @@ describe('form validation', () => {
   it('caps request messages so they stay readable', () => {
     expect(requestSchema.safeParse({ message: 'I would love to swap for this.' }).success).toBe(true);
     expect(requestSchema.safeParse({ message: 'x'.repeat(1000) }).success).toBe(false);
+  });
+});
+
+/**
+ * Regression: the review step used to reject a perfectly good analysis because the material field
+ * was capped at 60 characters while the API allows 120. The analyzer writes a descriptive sentence,
+ * so real results were failing validation with no visible message — "Save to wardrobe" looked dead.
+ */
+describe('analysis review schema', () => {
+  // The exact values a real analysis produced for an olive jacket.
+  const analysed = {
+    category: 'Jackets',
+    color: 'Olive Green',
+    colorFamily: 'Green',
+    pattern: 'Textured',
+    style: 'Smart Casual',
+    material: 'Looks like a textured linen or synthetic blend with crochet trim', // 64 characters
+    condition: 'Excellent',
+  };
+
+  it('accepts a descriptive material longer than 60 characters', () => {
+    expect(analysed.material.length).toBeGreaterThan(60);
+    expect(analysisReviewSchema.safeParse(analysed).success).toBe(true);
+  });
+
+  it('accepts material up to the API limit of 120 and rejects anything longer', () => {
+    expect(analysisReviewSchema.safeParse({ ...analysed, material: 'x'.repeat(120) }).success).toBe(
+      true,
+    );
+    expect(analysisReviewSchema.safeParse({ ...analysed, material: 'x'.repeat(121) }).success).toBe(
+      false,
+    );
+  });
+
+  it('still rejects an empty material and an unknown category', () => {
+    expect(analysisReviewSchema.safeParse({ ...analysed, material: ' ' }).success).toBe(false);
+    expect(analysisReviewSchema.safeParse({ ...analysed, category: 'Hats' }).success).toBe(false);
   });
 });

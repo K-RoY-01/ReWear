@@ -508,7 +508,20 @@ export default function AnalyzerResultPage() {
                     );
                     return;
                   }
-                  handleSubmit((values) => saveMutation.mutate(values))();
+                  handleSubmit(
+                    (values) => saveMutation.mutate(values),
+                    (invalidFields) => {
+                      // A rejected validation used to do nothing at all: no toast, no visible
+                      // message, because the field errors only render inside the edit form. Open
+                      // the form and say what is wrong instead of leaving the button looking dead.
+                      const first = Object.values(invalidFields)[0];
+                      setEditing(true);
+                      toastError(
+                        'Check the analysis before saving',
+                        first?.message ?? 'Some details need a correction first.',
+                      );
+                    },
+                  )();
                 }}
                 loading={saveMutation.isPending}
                 loadingLabel="Saving to wardrobe…"

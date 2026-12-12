@@ -70,7 +70,10 @@ export const analysisReviewSchema = z.object({
   colorFamily: z.enum(COLOR_FAMILIES),
   pattern: z.enum(PATTERNS),
   style: z.enum(STYLE_TAGS),
-  material: z.string().trim().min(2, 'Add a material (or "Unsure")').max(60, 'Material is too long'),
+  // 120 matches the API (backend/src/validators/wardrobe.validators.ts). The analyzer writes a
+  // descriptive sentence rather than a single word, and a 60-character cap rejected valid analyses
+  // (e.g. "Looks like a textured linen or synthetic blend with crochet trim" is 64).
+  material: z.string().trim().min(2, 'Add a material (or "Unsure")').max(120, 'Material is too long'),
   condition: z.enum(CONDITIONS),
 });
 
