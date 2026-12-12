@@ -16,11 +16,14 @@ template or the sources, then rebuild.
 
 ## Build
 
-From the project root:
+From the project root, in **Command Prompt** or PowerShell:
 
-```bash
-node scripts/build-installer.mjs
+```bat
+node scriptsuild-installer.mjs
 ```
+
+Or double-click `scripts\build-installer.cmd`, which checks for Node, runs the
+build and keeps the window open so you can read the result.
 
 Expected output:
 
@@ -46,6 +49,18 @@ node scripts/build-installer.mjs --keep-zip /tmp/payload.zip
 
 Secrets never ship, and anything rebuildable is rebuilt on the target machine.
 The one exception is `uploads/.gitkeep`, kept so the folder exists after unpack.
+
+## Getting the builder onto a machine without PowerShell
+
+`tar` ships with Windows 10 and later and extracts `.zip`, so the whole flow can
+be done from `cmd`:
+
+```bat
+cd /d %USERPROFILE%\Downloads
+tar -xf rewear-installer-builder-patch.zip -C %USERPROFILE%\Downloads\ReWear\rewear
+cd /d %USERPROFILE%\Downloads\ReWear\rewear
+node scripts\build-installer.mjs
+```
 
 ## Verify before distributing
 
