@@ -41,5 +41,6 @@ Everything a reader or examiner needs, in the order they usually need it.
 | Document | What it covers |
 | --- | --- |
 | [weekly/README.md](weekly/README.md) | Weekly project updates: format, cadence, index of every update |
-| [PLAN-TO-19-DEC.txt](PLAN-TO-19-DEC.txt) | Week-by-week plan from 5 November to the 19 December showcase |
+| [PLAN-TO-19-DEC.txt](PLAN-TO-19-DEC.txt) | Day-by-day plan to the 19 December showcase |
+| [DEVELOPMENT-TIMELINE.md](DEVELOPMENT-TIMELINE.md) | Dated record of the work, reconstructed from the development copy's commit log |
 | [weekly/week-01.md](weekly/week-01.md) | Most recent weekly update |
