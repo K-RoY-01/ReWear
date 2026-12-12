@@ -87,7 +87,12 @@ export function lastMonths(count: number): { key: string; label: string }[] {
     const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
     out.push({
       key: `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`,
-      label: new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(m),
+      /*
+       * Full year to match the API (`Dec 2026`, never `Dec 26`, which reads as a day of the month),
+       * and en-US for the three-letter month so demo mode says "Sep" where the API says "Sep":
+       * en-GB abbreviates September to "Sept" and the two modes would not line up.
+       */
+      label: `${new Intl.DateTimeFormat('en-US', { month: 'short' }).format(m)} ${m.getFullYear()}`,
     });
   }
   return out;

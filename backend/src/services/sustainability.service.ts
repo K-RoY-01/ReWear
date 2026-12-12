@@ -44,7 +44,11 @@ function lastMonths(count: number) {
     const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - index, 1));
     months.push({
       key: monthKey(date),
-      label: `${MONTH_LABELS[date.getUTCMonth()]} ${String(date.getUTCFullYear()).slice(2)}`,
+      /*
+       * The full year, not two digits: "Dec 26" was read as 26 December by a real user. The axis
+       * label must survive being the only thing on screen.
+       */
+      label: `${MONTH_LABELS[date.getUTCMonth()]} ${date.getUTCFullYear()}`,
     });
   }
   return months;

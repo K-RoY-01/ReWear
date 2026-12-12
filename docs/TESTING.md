@@ -9,8 +9,8 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 3 | 23 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **15** | **107** | | |
+| Frontend unit and component tests | 4 | 26 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **16** | **110** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -84,6 +84,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `validation.test.ts` | 9 | Form validation schemas, including the analyzer review regression |
 | `api-client.test.ts` | 8 | Request wrapping, error mapping, session recovery, AI request budget |
 | `login-page.test.tsx` | 6 | Sign-in form behaviour and accessibility labels |
+| `month-labels.test.ts` | 3 | Month labels carry the full year; demo and API formats match |
 
 ## What is not covered by automation
 
