@@ -8,9 +8,9 @@ passing run lives.
 
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
-| Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
+| Backend integration and unit tests | 13 | 88 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
 | Frontend unit and component tests | 24 | 120 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **35** | **197** | | |
+| **Total** | **37** | **208** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -86,6 +86,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `ai-provider-failure.test.ts` | 2 | Timeout, error and labelled-fallback behaviour |
 | `notifications.test.ts` | 3 | Creation, read state, isolation between users |
 | `journey.test.ts` | 3 | End-to-end user journey across features |
+| `retry-policy.test.ts` | 4 | A timed-out attempt is never retried; only transient failures are, with a bounded count |
 
 ### Frontend (`tests/`)
 
