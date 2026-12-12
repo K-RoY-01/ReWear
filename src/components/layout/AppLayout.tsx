@@ -10,6 +10,7 @@ import { requestService } from '@/services/request.service';
 import { queryKeys } from '@/lib/query-keys';
 import { storedFlag, writeFlag } from '@/lib/preferences';
 import type { BreadcrumbItem } from '@/components/common/PageHeader';
+import { config } from '@/constants/config';
 import { cn } from '@/lib/utils';
 
 const COLLAPSE_KEY = 'sidebar-collapsed';
@@ -165,7 +166,13 @@ export function AppLayout() {
         <footer className="border-t border-line px-4 py-5 text-center text-2xs text-muted-light lg:text-left">
           <div className="app-container flex flex-col items-center justify-between gap-1.5 sm:flex-row">
             <p>ReWear · AI-powered circular fashion · University software engineering project</p>
-            <p>Demo data is stored locally in your browser.</p>
+            {/* Say where the data actually lives — claiming "local demo data" while
+                talking to the API would be a false statement in the interface. */}
+            <p>
+              {config.isDemo
+                ? 'Demo data is stored locally in your browser.'
+                : 'Your data is stored in your ReWear account.'}
+            </p>
           </div>
         </footer>
       </div>
