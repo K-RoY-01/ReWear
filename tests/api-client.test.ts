@@ -90,4 +90,44 @@ describe('api-client', () => {
       'http://api.test/seed/wardrobe-oxford-shirt.webp',
     );
   });
+
+  /**
+   * Regression: a slow but successful AI call used to be abandoned after 20 s while the server was
+   * still waiting up to 45 s for the provider. The user saw nothing happen; the analysis then
+   * arrived too late to be used. AI calls now carry their own, longer budget.
+   */
+  it('keeps an AI call alive past the old 20 s default and aborts at its own budget', async () => {
+    vi.useFakeTimers();
+    let aborted = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              aborted = true;
+              reject(new DOMException('Aborted', 'AbortError'));
+            });
+          }),
+      ),
+    );
+
+    const { apiClient } = await loadClient();
+    const pending = apiClient.post('/api/ai/analyze-clothing', {}, { timeoutMs: 60_000 });
+    pending.catch(() => {});
+
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(aborted).toBe(false); // the default 20 s budget would have killed it here
+
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(aborted).toBe(true);
+
+    vi.useRealTimers();
+  });
+
+  it('gives AI requests a longer budget than ordinary requests', async () => {
+    const { config } = await import('@/constants/config');
+    expect(config.timeouts.ai).toBeGreaterThan(config.timeouts.default);
+    expect(config.timeouts.ai).toBeGreaterThan(45_000); // the server's provider timeout
+  });
 });

@@ -49,6 +49,7 @@ export const outfitService = {
       const response = await apiClient.post<OutfitRecommendationResponse>(
         endpoints.ai.recommendOutfits,
         { preferences, wardrobe: wardrobe.map(({ id, name, category, colorFamily, style, condition, wearCount }) => ({ id, name, category, colorFamily, style, condition, wearCount })) },
+        { timeoutMs: config.timeouts.ai },
       );
       return validateRecommendations(response, wardrobe);
     }

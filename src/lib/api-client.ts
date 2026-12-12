@@ -254,9 +254,17 @@ async function upload<T>(path: string, form: FormData, timeoutMs = 60000): Promi
 export const apiClient = {
   get: <T>(path: string, query?: RequestOptions['query'], signal?: AbortSignal) =>
     request<T>(path, { method: 'GET', query, signal }),
-  post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
-  patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
-  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
+  /*
+   * `options` exists mainly for AI calls: the server waits up to OPENAI_TIMEOUT_MS (45 s) for the
+   * provider, so a call made with the default 20 s budget would abandon work the server is still
+   * finishing — which looks to the user like "the AI did nothing".
+   */
+  post: <T>(path: string, body?: unknown, options?: Pick<RequestOptions, 'timeoutMs' | 'signal'>) =>
+    request<T>(path, { method: 'POST', body, ...options }),
+  patch: <T>(path: string, body?: unknown, options?: Pick<RequestOptions, 'timeoutMs' | 'signal'>) =>
+    request<T>(path, { method: 'PATCH', body, ...options }),
+  put: <T>(path: string, body?: unknown, options?: Pick<RequestOptions, 'timeoutMs' | 'signal'>) =>
+    request<T>(path, { method: 'PUT', body, ...options }),
   delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
   upload,
 };

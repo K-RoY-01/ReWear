@@ -23,7 +23,13 @@ function getClient(): OpenAI {
        */
       ...(config.ai.baseUrl ? { baseURL: config.ai.baseUrl } : {}),
       timeout: config.ai.timeoutMs,
-      maxRetries: 1,
+      /*
+       * Free tiers answer with a transient 429 when requests arrive in bursts (Gemini and Groq
+       * both cap requests per minute). The SDK retries with exponential backoff, so two retries
+       * ride out a short burst instead of dropping straight to the sample engine. A hard quota
+       * refusal still fails fast: it is not retried, because it is translated below.
+       */
+      maxRetries: 2,
     });
   }
   return client;

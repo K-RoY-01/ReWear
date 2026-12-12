@@ -2021,7 +2021,7 @@ def appendices(S):
     )
     S.p(
         "Requirements are traced to the delivered system in [R1], which records the automated test "
-        "suites: 84 backend integration and unit tests across 12 files and 21 client tests across 3 "
+        "suites: 84 backend integration and unit tests across 12 files and 23 client tests across 3 "
         "files, all passing at the time of this baseline, with type-checking clean in both projects.",
         italic=True, size=9.5,
     )

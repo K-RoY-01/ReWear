@@ -46,7 +46,7 @@
 ## 4. Evidence
 
 - Backend tests: `npm test` in `backend/` → **84 / 84 passing**, 12 files.
-- Frontend tests: `npm test` at the repository root → **21 / 21 passing**, 3 files.
+- Frontend tests: `npm test` at the repository root → **23 / 23 passing**, 3 files.
 - Type-checking: `npm run typecheck` (root) and `npm run typecheck` (`backend/`) → **0 errors** in both.
 - Production build: `npm run build` → success.
 - Requirements document: `docs/srs/ReWear-SRS.docx` (14,500 words, 42 tables).

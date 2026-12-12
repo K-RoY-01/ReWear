@@ -26,12 +26,16 @@ export interface AnalyzeInput {
 export const clothingAnalysisService = {
   async analyze(input: AnalyzeInput): Promise<ClothingAnalysisResponse> {
     if (!config.isDemo) {
-      const response = await apiClient.post<ClothingAnalysisResponse>(endpoints.ai.analyzeClothing, {
-        imageUrl: input.imageUrl,
-        imageName: input.imageName,
-        description: input.description,
-        categoryHint: input.categoryHint,
-      });
+      const response = await apiClient.post<ClothingAnalysisResponse>(
+        endpoints.ai.analyzeClothing,
+        {
+          imageUrl: input.imageUrl,
+          imageName: input.imageName,
+          description: input.description,
+          categoryHint: input.categoryHint,
+        },
+        { timeoutMs: config.timeouts.ai },
+      );
       validateAnalysis(response.analysis);
       // `confidence` may arrive without an `overall` key from the API; the UI
       // reads per-field values, so no remapping is required beyond the label.

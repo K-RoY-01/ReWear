@@ -35,6 +35,17 @@ export const config = {
     analyzeEndpoint: '/api/ai/analyze-clothing',
     recommendEndpoint: '/api/ai/recommend-outfits',
   },
+  /**
+   * Request budgets. `ai` must exceed the server's own provider timeout
+   * (OPENAI_TIMEOUT_MS, 45 s by default) or the browser gives up on a call the
+   * server is still completing — the classic "sometimes the live model works,
+   * sometimes nothing happens" symptom.
+   */
+  timeouts: {
+    default: 20_000,
+    ai: 60_000,
+    upload: 60_000,
+  },
   upload: {
     maxBytes: 6 * 1024 * 1024,
     acceptedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
