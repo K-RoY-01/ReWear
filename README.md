@@ -77,6 +77,17 @@ from a mockup.
 
 ## 2. Quick start
 
+> **In a hurry?** `ReWear-complete-project.mjs` (distributed separately, not in git) is this whole
+> project in one file. With Node 20+ installed:
+>
+> ```bash
+> node ReWear-complete-project.mjs           # full stack — needs PostgreSQL
+> node ReWear-complete-project.mjs --demo    # interface only, no database
+> ```
+>
+> It unpacks, installs, prepares the database, builds and serves on <http://localhost:5000>.
+> `--help` lists the options.
+
 ### Everything local, both apps
 
 ```bash

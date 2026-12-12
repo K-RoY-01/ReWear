@@ -50,3 +50,6 @@ test-results/
 
 # sandbox artefacts
 .sudo_as_admin_successful
+
+# Generated single-file distribution (built from the repo, not source)
+ReWear-complete-project.mjs
