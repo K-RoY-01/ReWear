@@ -7,6 +7,7 @@ import outfitRoutes from './outfit.routes';
 import marketplaceRoutes from './marketplace.routes';
 import requestRoutes from './request.routes';
 import transactionRoutes from './transaction.routes';
+import deliveryRoutes from './delivery.routes';
 import sustainabilityRoutes from './sustainability.routes';
 import notificationRoutes from './notification.routes';
 import uploadRoutes from './upload.routes';
@@ -29,6 +30,7 @@ router.get('/', (_req, res) => {
         '/api/marketplace',
         '/api/requests',
         '/api/transactions',
+        '/api/deliveries',
         '/api/sustainability',
         '/api/notifications',
         '/api/uploads',
@@ -45,6 +47,7 @@ router.use('/outfits', outfitRoutes);
 router.use('/marketplace', marketplaceRoutes);
 router.use('/requests', requestRoutes);
 router.use('/transactions', transactionRoutes);
+router.use('/deliveries', deliveryRoutes);
 router.use('/sustainability', sustainabilityRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/uploads', uploadRoutes);

@@ -61,7 +61,11 @@ export default function LoginPage() {
   const onSubmit = async (values: LoginValues) => {
     setFormError(null);
     try {
-      const result = await signIn({ email: values.email, password: values.password });
+      const result = await signIn({
+        email: values.email,
+        password: values.password,
+        remember: values.remember ?? true,
+      });
       success(
         result.demo ? 'Signed in to the demo workspace' : 'Welcome back',
         result.demo

@@ -204,6 +204,10 @@ export const wardrobeService = {
 
   /** Marks a repair as completed and records the circular activity. */
   async completeRepair(id: string): Promise<ClothingItem> {
+    if (!config.isDemo) {
+      // The server records the activity; without this the item changed but nothing was logged.
+      return resolveAssetUrl(await apiClient.post<ClothingItem>(endpoints.wardrobe.repair(id), {}));
+    }
     const updated = await this.update(id, { lifeCycleStatus: 'In wardrobe' });
     logActivity({
       type: 'Clothing repaired',
@@ -223,6 +227,9 @@ export const wardrobeService = {
 
   /** Confirms the donation actually happened. */
   async markDonated(id: string): Promise<ClothingItem> {
+    if (!config.isDemo) {
+      return resolveAssetUrl(await apiClient.post<ClothingItem>(endpoints.wardrobe.donate(id), {}));
+    }
     const updated = await this.update(id, { lifeCycleStatus: 'Donated' });
     logActivity({
       type: 'Clothing donated',

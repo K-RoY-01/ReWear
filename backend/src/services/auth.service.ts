@@ -1,3 +1,4 @@
+import { config } from '../config/env';
 import { prisma } from '../config/prisma';
 import { logger } from '../utils/logger';
 import { badRequest, conflict, unauthorized } from '../utils/errors';
@@ -51,7 +52,7 @@ export async function registerUser(
 }
 
 export async function loginUser(
-  input: { email: string; password: string },
+  input: { email: string; password: string; remember?: boolean },
   context: SessionContext,
 ): Promise<AuthResult> {
   const email = normaliseEmail(input.email);
@@ -75,7 +76,13 @@ export async function loginUser(
   const valid = await verifyPassword(input.password, user.passwordHash);
   if (!valid) throw unauthorized('That email and password combination is not correct.');
 
-  const session = await createSession(user.id, context);
+  /*
+   * "Remember me" extends the session row itself, not just the cookie. A cookie that outlives its
+   * own session row is the classic half-fix: the browser keeps sending a token the server has
+   * already dropped, so the user is signed out anyway.
+   */
+  const ttlMs = input.remember === false ? undefined : config.auth.sessionRememberMs;
+  const session = await createSession(user.id, context, ttlMs);
 
   return {
     user: serializeUser(user),

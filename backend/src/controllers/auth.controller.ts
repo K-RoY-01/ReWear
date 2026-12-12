@@ -19,13 +19,20 @@ const sessionContext = (req: Request) => ({
   ipAddress: req.ip,
 });
 
-function setSessionCookie(res: Response, token: string, expiresAt: Date) {
+/**
+ * Writes the session cookie.
+ *
+ * With `remember: false` the cookie carries no `expires`, which makes it a *session cookie*: the
+ * browser drops it on close. With `remember: true` it persists for the lifetime of the session row,
+ * so "Remember me" has an effect on both sides of the wire instead of being decoration in the form.
+ */
+function setSessionCookie(res: Response, token: string, expiresAt: Date, remember = true) {
   res.cookie(config.auth.cookieName, token, {
     httpOnly: true,
     secure: config.auth.cookieSecure,
     sameSite: config.auth.cookieSameSite,
-    expires: expiresAt,
     path: '/',
+    ...(remember ? { expires: expiresAt } : {}),
   });
 }
 
@@ -141,8 +148,11 @@ export async function register(req: Request, res: Response) {
 }
 
 export async function login(req: Request, res: Response) {
+  const remember = req.body?.remember !== false;
   const result = await authService.loginUser(req.body, sessionContext(req));
-  if (config.auth.transport === 'cookie') setSessionCookie(res, result.token, result.expiresAt);
+  if (config.auth.transport === 'cookie') {
+    setSessionCookie(res, result.token, result.expiresAt, remember);
+  }
   return ok(res, authPayload(result), 'Signed in.');
 }
 

@@ -241,6 +241,15 @@ export const transactionStatusMap = biMap(
   'Unknown transaction status',
 );
 
+export const deliveryStatusMap = biMap(
+  [
+    ['DUE', 'Due'],
+    ['DELIVERED', 'Delivered'],
+    ['CANCELLED', 'Cancelled'],
+  ] as const,
+  'Unknown delivery status',
+);
+
 export const activityTypeMap = biMap(
   [
     ['CLOTHING_REUSED', 'Clothing reused'],

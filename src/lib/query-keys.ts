@@ -27,6 +27,11 @@ export const queryKeys = {
     forListing: (id: string) => ['requests', 'listing', id] as const,
   },
   transactions: ['transactions'] as const,
+  deliveries: {
+    all: ['deliveries'] as const,
+    list: ['deliveries', 'list'] as const,
+    summary: ['deliveries', 'summary'] as const,
+  },
   sustainability: {
     all: ['sustainability'] as const,
     summary: ['sustainability', 'summary'] as const,

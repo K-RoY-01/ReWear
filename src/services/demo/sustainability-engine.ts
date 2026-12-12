@@ -67,6 +67,7 @@ export function computeScore(activities: SustainabilityActivity[]): Sustainabili
     maxScore: SCORE_MAX,
     level: {
       name: SCORE_LEVELS[currentIndex].name,
+      threshold: SCORE_LEVELS[currentIndex].threshold,
       index: currentIndex,
       next: next ? { name: next.name, threshold: next.threshold } : null,
     },

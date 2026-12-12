@@ -50,6 +50,15 @@ export default {
         serif: ['"DM Serif Display"', 'Georgia', 'serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
+      /*
+       * Tailwind 3 has no `4.5` step: the scale jumps 3.5 → 4 → 5, so `h-4.5 w-4.5` compiled to
+       * nothing at all. On the sign-in checkbox — which uses `appearance-none` — that removed the
+       * element's only size, and "Remember me" rendered as a dot instead of a box. Defining the
+       * step here fixes every `4.5` in the codebase at once.
+       */
+      spacing: {
+        '4.5': '1.125rem',
+      },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],
       },

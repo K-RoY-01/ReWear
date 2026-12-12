@@ -13,6 +13,7 @@
 import {
   CLOTHING_CATEGORIES,
   COLOR_FAMILIES,
+  hasDeparted,
   CONDITIONS,
   PATTERNS,
   STYLE_TAGS,
@@ -417,18 +418,26 @@ export function runDemoOutfitRecommendations(
   count = 3,
 ): { outfits: OutfitRecommendation[]; rejectedItemIds: string[] } {
   // Only items the user actually owns (and that are still wearable) qualify.
+  /*
+   * Shared definition of "still owned" — the hardcoded list here forgot `Resold`, so a sold garment
+   * kept appearing in outfits.
+   */
   const eligible = wardrobe.filter(
-    (item) =>
-      item.lifeCycleStatus !== 'Donated' &&
-      item.lifeCycleStatus !== 'Exchanged' &&
-      item.lifeCycleStatus !== 'Recycled' &&
-      !prefs.avoidColors.includes(item.colorFamily),
+    (item) => !hasDeparted(item.lifeCycleStatus) && !prefs.avoidColors.includes(item.colorFamily),
   );
 
-  const explicitSelection = prefs.itemIds.length
+  /*
+   * A selection is a constraint on the outfits, not a replacement for the wardrobe.
+   *
+   * Treating the selection as the whole pool broke both obvious cases: with two pieces picked, every
+   * outfit had to be built from those two alone; with one piece picked, no outfit could be built at
+   * all. Now every outfit must contain one selected garment and the rest of the wardrobe supplies the
+   * supporting pieces.
+   */
+  const anchors = prefs.itemIds.length
     ? eligible.filter((item) => prefs.itemIds.includes(item.id))
     : [];
-  const pool = prefs.itemIds.length ? explicitSelection : eligible;
+  const pool = eligible;
   const rejectedItemIds = prefs.itemIds.filter((id) => !eligible.some((item) => item.id === id));
 
   if (pool.length < 2) {
@@ -450,6 +459,9 @@ export function runDemoOutfitRecommendations(
         parts.push(item);
       }
     };
+
+    // Seed the outfit with a chosen garment, rotating through them across variants.
+    if (anchors.length > 0) add(anchors[variant % anchors.length]);
 
     const dresses = byCategory('Dresses');
     const useDress =
@@ -475,6 +487,11 @@ export function runDemoOutfitRecommendations(
     }
 
     if (parts.length < 2) continue;
+
+    // Refuse anything that quietly left out what the user asked for.
+    if (anchors.length > 0 && !parts.some((part) => anchors.some((anchor) => anchor.id === part.id))) {
+      continue;
+    }
 
     // Keep the visual order stable: top → bottom → layer → shoes → extras.
     parts.sort((a, b) => SLOT_ORDER.indexOf(a.category) - SLOT_ORDER.indexOf(b.category));

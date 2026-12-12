@@ -102,7 +102,7 @@ export function lastMonths(count: number): { key: string; label: string }[] {
 /*                                  Numbers                                   */
 /* -------------------------------------------------------------------------- */
 
-export function formatCurrency(value?: number | null, currency = 'USD') {
+export function formatCurrency(value?: number | null, currency = 'BDT') {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   try {
     return new Intl.NumberFormat('en-US', {

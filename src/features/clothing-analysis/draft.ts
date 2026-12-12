@@ -6,6 +6,8 @@
 import type { ClothingAnalysis } from '@/types';
 
 export interface AnalyzerDraft {
+  /** Set when the analysis started from an existing wardrobe item ("Re-analyze"). */
+  itemId?: string;
   imageUrl: string;
   imageName?: string;
   description?: string;

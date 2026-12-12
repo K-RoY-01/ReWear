@@ -32,8 +32,13 @@ export interface RecommendInput {
 }
 
 export async function recommend(input: RecommendInput): Promise<OutfitRecommendationResponse> {
+  /*
+   * Only garments the user still has. This query had no status filter at all, so pieces that had been
+   * exchanged, donated or sold were offered back as outfit options — suggesting a garment the user
+   * gave away last week.
+   */
   const owned = await prisma.clothingItem.findMany({
-    where: { userId: input.userId },
+    where: { userId: input.userId, lifecycleStatus: { in: ['IN_WARDROBE', 'NEEDS_REPAIR', 'LISTED'] } },
     select: {
       id: true,
       name: true,
@@ -58,11 +63,36 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
   const requested = input.preferences.itemIds ?? [];
   const invalidRequested = requested.filter((id) => !ownedIds.has(id));
   if (invalidRequested.length > 0) {
-    throw badRequest('Some selected items are not in your wardrobe.', { invalidRequested });
+    throw badRequest(
+      'Some selected items have left your wardrobe, so they cannot be styled. Refresh the page and choose again.',
+      { invalidRequested },
+    );
   }
 
-  const eligible =
-    requested.length >= 2 ? owned.filter((item) => requested.includes(item.id)) : owned;
+  /*
+   * Every outfit must contain at least one selected item — including when exactly one is selected,
+   * which used to have no effect at all (the whole wardrobe was used and the model was free to ignore
+   * the choice). The rest of the wardrobe stays available as supporting pieces, so a single pick does
+   * not produce a wardrobe of two.
+   */
+  const eligible = owned;
+  const mustInclude = owned
+    .filter((item) => requested.includes(item.id))
+    .map((item) => ({ id: item.id, name: item.name }));
+
+  /*
+   * If ids were sent but none of them belong to this wardrobe, the selection cannot be applied — say
+   * so in the log rather than silently returning outfits that ignore it. (Distinct from "no selection
+   * at all", which is a normal request.)
+   */
+  if (requested.length > 0 && mustInclude.length === 0) {
+    logger.warn(
+      { requested, ownedCount: owned.length },
+      'outfit request named items that are not in this wardrobe — selection ignored',
+    );
+  } else if (mustInclude.length > 0) {
+    logger.info({ mustInclude: mustInclude.map((item) => item.name) }, 'outfit request is anchored');
+  }
 
   const wardrobeForPrompt = eligible.map((item) => ({
     id: item.id,
@@ -84,6 +114,7 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
     avoidColors: input.preferences.avoidColors,
     notes: input.preferences.notes,
     wardrobe: wardrobeForPrompt,
+    mustInclude,
   };
 
   let source: 'backend' | 'demo' = 'demo';
@@ -122,6 +153,7 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
         style: input.preferences.style,
         useUnderusedItems: input.preferences.useUnderusedItems,
         wardrobe: wardrobeForPrompt,
+        mustIncludeIds: mustInclude.map((item) => item.id),
       });
     }
   } else {
@@ -130,6 +162,7 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
       style: input.preferences.style,
       useUnderusedItems: input.preferences.useUnderusedItems,
       wardrobe: wardrobeForPrompt,
+      mustIncludeIds: mustInclude.map((item) => item.id),
     });
   }
 
@@ -148,6 +181,11 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
 
     if (validIds.length < 2) continue;
 
+    // The model is asked to include a selected item; this is where we refuse if it did not.
+    if (mustInclude.length > 0 && !validIds.some((id) => mustInclude.some((item) => item.id === id))) {
+      continue;
+    }
+
     const signature = [...validIds].sort().join('|');
     if (seen.has(signature)) continue;
     seen.add(signature);
@@ -163,6 +201,42 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
       stylingTips: outfit.stylingTips,
       sustainabilityReason: outfit.reason,
     });
+  }
+
+  /*
+   * If the model ignored the selection, rebuild locally rather than returning nothing or returning
+   * outfits that quietly exclude what the user asked for.
+   */
+  if (outfits.length === 0 && mustInclude.length > 0) {
+    const anchored = runFallbackOutfits({
+      occasion: input.preferences.occasion,
+      style: input.preferences.style,
+      useUnderusedItems: input.preferences.useUnderusedItems,
+      wardrobe: wardrobeForPrompt,
+      mustIncludeIds: mustInclude.map((item) => item.id),
+    });
+
+    for (const outfit of anchored) {
+      const validIds = outfit.itemIds.filter((id) => ownedIds.has(id));
+      if (validIds.length < 2) continue;
+      outfits.push({
+        id: `rec_${outfits.length + 1}_${Date.now()}`,
+        name: outfit.name,
+        itemIds: validIds,
+        occasion: input.preferences.occasion as OutfitRecommendation['occasion'],
+        style: input.preferences.style as OutfitRecommendation['style'],
+        description: outfit.description,
+        stylingTips: outfit.stylingTips,
+        sustainabilityReason: outfit.reason,
+      });
+    }
+
+    if (outfits.length > 0) {
+      logger.warn(
+        { requested },
+        'AI outfits omitted the selected items — served selection-anchored outfits instead',
+      );
+    }
   }
 
   if (outfits.length === 0) {
@@ -235,13 +309,18 @@ export async function save(input: SaveOutfitInput) {
     throw badRequest('An outfit needs at least two wardrobe items.');
   }
 
+  // Same rule as recommend(): a garment that has left the wardrobe cannot become a saved outfit.
   const owned = await prisma.clothingItem.findMany({
-    where: { id: { in: unique }, userId: input.userId },
+    where: {
+      id: { in: unique },
+      userId: input.userId,
+      lifecycleStatus: { in: ['IN_WARDROBE', 'NEEDS_REPAIR', 'LISTED'] },
+    },
     select: { id: true },
   });
   if (owned.length !== unique.length) {
     throw badRequest(
-      'This outfit no longer matches your wardrobe. Generate a new combination.',
+      'This outfit includes an item that has left your wardrobe. Generate a new combination.',
     );
   }
 

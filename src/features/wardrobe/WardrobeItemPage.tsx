@@ -307,7 +307,7 @@ export default function WardrobeItemPage() {
           <Card className="p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="font-serif text-[1.0625rem]">Lifecycle analysis</h2>
-              <ButtonLink to="/app/analyzer" variant="subtle" size="sm">
+              <ButtonLink to={`/app/analyzer?item=${itemId}`} variant="subtle" size="sm">
                 <ScanLine className="h-3.5 w-3.5" aria-hidden />
                 {item.analysis ? 'Re-analyze' : 'Analyze'}
               </ButtonLink>
@@ -356,9 +356,11 @@ export default function WardrobeItemPage() {
               <div className="rounded-xl border border-dashed border-line-strong p-5 text-center">
                 <Sparkles className="mx-auto h-5 w-5 text-forest-300" aria-hidden />
                 <p className="mt-2 text-[0.8125rem] text-muted">
-                  No analysis saved for this item yet. Upload a photo to get a lifecycle recommendation.
+                  No analysis saved for this item yet. Run the analyzer and it will use the photo you
+                  already have here.
                 </p>
-                <ButtonLink to="/app/analyzer" size="sm" className="mt-3">
+                {/* Carries the item id, so the analyzer opens with this photo pre-filled. */}
+                <ButtonLink to={`/app/analyzer?item=${itemId}`} size="sm" className="mt-3">
                   Analyze this item
                 </ButtonLink>
               </div>

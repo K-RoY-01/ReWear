@@ -104,6 +104,28 @@ export const LIFE_CYCLE_STATUSES = [
 ] as const;
 export type LifeCycleStatus = (typeof LIFE_CYCLE_STATUSES)[number];
 
+/**
+ * Statuses that mean the garment has left the wardrobe — given away, sold, swapped or recycled.
+ *
+ * These rows are kept (they carry history, activities and the score) but they are no longer garments
+ * the user owns, so they do not belong in the active wardrobe list.
+ */
+export const DEPARTED_LIFE_CYCLE_STATUSES: LifeCycleStatus[] = [
+  'Donated',
+  'Exchanged',
+  'Resold',
+  'Recycled',
+];
+
+/** Statuses that mean the garment is still here. */
+export const CURRENT_LIFE_CYCLE_STATUSES: LifeCycleStatus[] = LIFE_CYCLE_STATUSES.filter(
+  (status) => !DEPARTED_LIFE_CYCLE_STATUSES.includes(status),
+);
+
+export function hasDeparted(status: LifeCycleStatus): boolean {
+  return DEPARTED_LIFE_CYCLE_STATUSES.includes(status);
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                   Wardrobe                                 */
 /* -------------------------------------------------------------------------- */
@@ -325,6 +347,8 @@ export interface MarketplaceRequest {
   /** Item the requester offers in return, for exchange requests. */
   offeredItemId?: ID | null;
   offeredItemName?: string | null;
+  /** A buyer's offer on a sale; empty means the asking price applies. */
+  offerPrice?: number | null;
   createdAt: ISODate;
   respondedAt?: ISODate | null;
   status: RequestStatus;
@@ -350,7 +374,54 @@ export interface CircularTransaction {
   startedAt: ISODate;
   completedAt?: ISODate | null;
   handoverMethod?: string;
+  /** The cash-on-delivery order, when this was a sale. */
+  delivery?: Delivery | null;
   isSeed?: boolean;
+}
+
+/* -------------------------------------------------------------------------- */
+/*                                 Deliveries                                 */
+/* -------------------------------------------------------------------------- */
+
+export const DELIVERY_STATUSES = ['Due', 'Delivered', 'Cancelled'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+/** Everything a courier needs. Free text, because that is what a real address is. */
+export interface DeliveryAddress {
+  recipientName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  postcode?: string;
+  landmark?: string;
+  instructions?: string;
+}
+
+export interface Delivery extends DeliveryAddress {
+  id: ID;
+  transactionId: ID;
+  listingId: ID;
+  buyerId: ID;
+  buyerName?: string;
+  sellerId: ID;
+  sellerName?: string;
+  /** Cash to collect when the order arrives. */
+  amount: number;
+  currency: string;
+  status: DeliveryStatus;
+  createdAt: ISODate;
+  deliveredAt?: ISODate | null;
+  cancelledAt?: ISODate | null;
+  isSeed?: boolean;
+}
+
+export interface DeliverySummary {
+  collected: number;
+  collectedCount: number;
+  due: number;
+  dueCount: number;
+  currency: string;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -426,7 +497,13 @@ export interface SustainabilitySummary {
 export interface SustainabilityScore {
   score: number;
   maxScore: number;
-  level: { name: string; index: number; next?: { name: string; threshold: number } | null };
+  level: {
+    name: string;
+    index: number;
+    /** Points needed to reach this level — the bar's left-hand end. */
+    threshold: number;
+    next?: { name: string; threshold: number } | null;
+  };
   breakdown: { label: string; points: number; detail: string }[];
   disclaimer: string;
 }
@@ -510,6 +587,7 @@ export interface DemoDatabase {
   listings: MarketplaceListing[];
   requests: MarketplaceRequest[];
   transactions: CircularTransaction[];
+  deliveries: Delivery[];
   activities: SustainabilityActivity[];
   notifications: AppNotification[];
 }

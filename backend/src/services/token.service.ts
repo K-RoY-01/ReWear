@@ -16,9 +16,15 @@ export interface SessionContext {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export async function createSession(userId: string, context: SessionContext = {}) {
+export async function createSession(
+  userId: string,
+  context: SessionContext = {},
+  /** Overrides the default lifetime — used by "Remember me". */
+  ttlMs?: number,
+) {
   const token = randomBytes(48).toString('base64url');
-  const expiresAt = new Date(Date.now() + config.auth.sessionTtlMs);
+  // `ttlMs` lets "Remember me" outlive the default session lifetime.
+  const expiresAt = new Date(Date.now() + (ttlMs ?? config.auth.sessionTtlMs));
 
   const session = await prisma.authSession.create({
     data: {

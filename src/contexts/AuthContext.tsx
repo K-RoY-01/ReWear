@@ -10,7 +10,12 @@ interface AuthContextValue {
   session: AuthSession | null;
   status: 'loading' | 'authenticated' | 'anonymous';
   isDemo: boolean;
-  signIn: (input: { email: string; password: string }) => Promise<{ demo: boolean }>;
+  signIn: (input: {
+    email: string;
+    password: string;
+    /** false = end this session when the browser closes. Omitted means true. */
+    remember?: boolean;
+  }) => Promise<{ demo: boolean }>;
   signUp: (input: { name: string; email: string; password: string }) => Promise<{ demo: boolean }>;
   signInAsDemo: () => Promise<{ demo: boolean }>;
   signOut: () => Promise<void>;

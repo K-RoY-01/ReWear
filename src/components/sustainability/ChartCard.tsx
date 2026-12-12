@@ -88,6 +88,31 @@ export const CHART_COLORS = {
   line: '#E6E8E3',
 };
 
+/**
+ * A fixed colour per activity type.
+ *
+ * The donut used to colour slices by their index in the *filtered* data, so a type changed colour
+ * depending on which other types the account happened to have: with no repairs logged, "Clothing
+ * donated" was drawn in the green that means "Clothing reused" elsewhere. The legend is the only
+ * key on that chart, so an unstable colour is a correctness problem, not a cosmetic one.
+ */
+export const ACTIVITY_COLORS: Record<string, string> = {
+  'Clothing reused': CHART_COLORS.forest,
+  'Clothing repaired': CHART_COLORS.peach,
+  'Clothing donated': CHART_COLORS.forestLight,
+  'Exchange completed': CHART_COLORS.clay,
+  'Resale completed': CHART_COLORS.sky,
+  'Clothing upcycled': CHART_COLORS.sage,
+  'Clothing recycled': '#8A9A8E',
+  'Outfit saved': '#D9A48F',
+  'Clothing analysed': '#A9B7AC',
+};
+
+/** Stable colour for a type, with a palette fallback for anything unmapped. */
+export function activityColor(type: string, index = 0): string {
+  return ACTIVITY_COLORS[type] ?? CHART_PALETTE[index % CHART_PALETTE.length];
+}
+
 export const CHART_PALETTE = [
   CHART_COLORS.forest,
   CHART_COLORS.peach,

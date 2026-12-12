@@ -9,15 +9,40 @@
  * activity carries a `dedupeKey` built from the transaction id so repeated
  * completion attempts cannot inflate the sustainability dashboard.
  */
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { conflict, forbidden, notFound } from '../utils/errors';
 import { activityTypeForRequest } from '../utils/enums';
 import { serializeTransaction } from '../utils/serializers';
 import * as notificationService from './notification.service';
+import * as deliveryService from './delivery.service';
 import type { CircularTransaction } from '../types/api';
 
 const include = {
   listing: { select: { title: true, imageUrls: true, clothingItemId: true, id: true } },
+  delivery: {
+    select: {
+      id: true,
+      transactionId: true,
+      listingId: true,
+      buyerId: true,
+      sellerId: true,
+      amount: true,
+      currency: true,
+      status: true,
+      recipientName: true,
+      phone: true,
+      addressLine1: true,
+      addressLine2: true,
+      city: true,
+      postcode: true,
+      landmark: true,
+      instructions: true,
+      createdAt: true,
+      deliveredAt: true,
+      cancelledAt: true,
+    },
+  },
   owner: { select: { name: true } },
   participant: { select: { name: true } },
 } as const;
@@ -43,7 +68,13 @@ export async function getById(userId: string, id: string): Promise<CircularTrans
 export async function complete(userId: string, id: string): Promise<CircularTransaction> {
   const transaction = await prisma.circularTransaction.findUnique({
     where: { id },
-    include: { listing: { select: { title: true, clothingItemId: true, id: true } } },
+    include: {
+      listing: { select: { title: true, clothingItemId: true, id: true } },
+      request: { select: { offeredItemId: true } },
+      delivery: { select: { status: true } },
+      owner: { select: { name: true } },
+      participant: { select: { name: true } },
+    },
   });
   if (!transaction) throw notFound('That transaction no longer exists.');
   if (transaction.ownerId !== userId && transaction.participantId !== userId) {
@@ -54,6 +85,13 @@ export async function complete(userId: string, id: string): Promise<CircularTran
   }
   if (transaction.status === 'CANCELLED') {
     throw conflict('A cancelled transaction cannot be completed.');
+  }
+  /*
+   * A sale is only complete once it has actually been delivered: the cash is collected on arrival, so
+   * there is nothing to collect if the courier never went anywhere.
+   */
+  if (transaction.transactionType === 'RESALE_INTEREST' && transaction.delivery?.status !== 'DUE') {
+    throw conflict('This order has no delivery booked yet. Ask the buyer for their address first.');
   }
 
   const completedAt = new Date();
@@ -75,6 +113,9 @@ export async function complete(userId: string, id: string): Promise<CircularTran
       data: { status: 'COMPLETED' },
     });
 
+    // The cash is collected when the garment arrives, so the order closes with the transaction.
+    await deliveryService.markDeliveredInTx(tx, transaction.id);
+
     // Reflect the outcome on the linked wardrobe item where there is one.
     if (transaction.listing.clothingItemId) {
       const nextStatus =
@@ -89,6 +130,34 @@ export async function complete(userId: string, id: string): Promise<CircularTran
         where: { id: transaction.listing.clothingItemId },
         data: { lifecycleStatus: nextStatus },
       });
+    }
+
+    /*
+     * An exchange is a swap, not a disappearance. Marking the owner's item EXCHANGED alone left the
+     * garment in their wardrobe and gave the other person nothing — so both participants now receive
+     * the other's item as a new wardrobe entry, and both originals are marked as having left.
+     *
+     * The record is copied rather than re-owned: analyses, wear history and outfits all point at the
+     * original row, and moving that row would silently rewrite someone else's history.
+     */
+    if (transaction.transactionType === 'EXCHANGE') {
+      const ownerItemId = transaction.listing.clothingItemId;
+      const participantItemId = transaction.request?.offeredItemId ?? null;
+
+      if (ownerItemId) {
+        await transferGarment(tx, {
+          fromItemId: ownerItemId,
+          toUserId: transaction.participantId,
+          note: `Received in an exchange with ${transaction.owner.name}.`,
+        });
+      }
+      if (participantItemId) {
+        await transferGarment(tx, {
+          fromItemId: participantItemId,
+          toUserId: transaction.ownerId,
+          note: `Received in an exchange with ${transaction.participant.name}.`,
+        });
+      }
     }
 
     const activityType = activityTypeForRequest(transaction.transactionType);
@@ -180,6 +249,9 @@ export async function cancel(userId: string, id: string): Promise<CircularTransa
       data: { status: 'ACTIVE' },
     });
 
+    // Nothing will be delivered, and no cash is due.
+    await deliveryService.cancelInTx(tx, transaction.id);
+
     const counterpartId =
       transaction.ownerId === userId ? transaction.participantId : transaction.ownerId;
 
@@ -215,4 +287,49 @@ function describeActivity(
     default:
       return `Completed a circular action for “${listingTitle}”.`;
   }
+}
+
+/**
+ * Gives one participant's garment to the other participant.
+ *
+ * The original row is marked EXCHANGED (kept for history), and a copy becomes part of the recipient's
+ * wearable wardrobe. Ownership of the original is never reassigned: its analyses and wear events
+ * belong to the person who recorded them.
+ */
+async function transferGarment(
+  tx: Prisma.TransactionClient,
+  input: { fromItemId: string; toUserId: string; note: string },
+) {
+  const source = await tx.clothingItem.findUnique({
+    where: { id: input.fromItemId },
+  });
+  if (!source) return;
+
+  // Already left this wardrobe in an earlier completion — do not hand over a second copy.
+  if (source.lifecycleStatus === 'EXCHANGED') return;
+
+  await tx.clothingItem.create({
+    data: {
+      userId: input.toUserId,
+      name: source.name,
+      category: source.category,
+      color: source.color,
+      colorFamily: source.colorFamily,
+      pattern: source.pattern,
+      style: source.style,
+      material: source.material,
+      condition: source.condition,
+      brand: source.brand,
+      size: source.size,
+      imageUrl: source.imageUrl,
+      imagePublicId: source.imagePublicId,
+      notes: input.note,
+      lifecycleStatus: 'IN_WARDROBE',
+    },
+  });
+
+  await tx.clothingItem.update({
+    where: { id: source.id },
+    data: { lifecycleStatus: 'EXCHANGED' },
+  });
 }

@@ -6,7 +6,7 @@ import type { MarketplaceListing } from '@/types';
 
 /** Compact listing tile used inside dashboard sections. */
 export function MarketplaceMiniCard({ listing }: { listing: MarketplaceListing }) {
-  const price = formatCurrency(listing.price, listing.currency ?? 'USD');
+  const price = formatCurrency(listing.price, listing.currency ?? 'BDT');
   return (
     <Link
       to={`/app/marketplace/${listing.id}`}

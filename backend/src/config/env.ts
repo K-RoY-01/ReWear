@@ -29,6 +29,11 @@ const schema = z.object({
   COOKIE_NAME: z.string().default('rewear_session'),
   AUTH_TRANSPORT: z.enum(['cookie', 'bearer']).default('cookie'),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(168),
+  /**
+   * How long "Remember me" keeps a session. Must exceed SESSION_TTL_HOURS, otherwise the cookie
+   * outlives the session row it points at and the user is bounced out anyway.
+   */
+  SESSION_REMEMBER_DAYS: z.coerce.number().int().positive().default(30),
 
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
@@ -143,6 +148,7 @@ export const config = {
     cookieName: env.COOKIE_NAME,
     transport: env.AUTH_TRANSPORT,
     sessionTtlMs: env.SESSION_TTL_HOURS * 60 * 60 * 1000,
+    sessionRememberMs: env.SESSION_REMEMBER_DAYS * 24 * 60 * 60 * 1000,
     /** Cookies require HTTPS in production and are relaxed for localhost. */
     cookieSecure: env.NODE_ENV === 'production',
     cookieSameSite: env.NODE_ENV === 'production' ? ('none' as const) : ('lax' as const),

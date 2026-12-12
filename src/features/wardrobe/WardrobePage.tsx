@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScanLine, Shirt, Sparkles } from 'lucide-react';
+import { Filter, ScanLine, Shirt, Sparkles, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ButtonLink } from '@/components/common/Button';
@@ -15,11 +15,35 @@ import {
 import { wardrobeService } from '@/services/wardrobe.service';
 import { queryKeys } from '@/lib/query-keys';
 import { storedValue, writeValue } from '@/lib/preferences';
+import { cn } from '@/lib/utils';
+import {
+  applyQuickFilter,
+  countAnalysed,
+  countRarelyWorn,
+  type QuickFilter,
+} from '@/lib/wardrobe-quick-filters';
 import { relativeTime } from '@/lib/utils';
-import { LIFE_CYCLE_ACTIONS } from '@/types';
+import {
+  CURRENT_LIFE_CYCLE_STATUSES,
+  DEPARTED_LIFE_CYCLE_STATUSES,
+  LIFE_CYCLE_ACTIONS,
+  hasDeparted,
+} from '@/types';
 
 export default function WardrobePage() {
   const [filters, setFilters] = useState<WardrobeFilterState>(emptyWardrobeFilters);
+  /*
+   * A garment you have exchanged, donated or sold stays in the database for history, but it is not
+   * something you own any more. Showing it beside your real wardrobe made a completed exchange look
+   * as though nothing had happened; "Past items" is where those records now live.
+   */
+  const [scope, setScope] = useState<'current' | 'past'>('current');
+  /*
+   * The count badges ("11 analysed", "2 rarely worn") invite a click, so they now behave like one.
+   * These are answered from the items already loaded rather than sent to the server: they describe
+   * the list on screen, and adding two more query parameters for them would not make it faster.
+   */
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>(null);
   const [view, setView] = useState<'grid' | 'list'>(() => storedValue<'grid' | 'list'>('wardrobe-view', 'grid'));
 
   const changeView = (next: 'grid' | 'list') => {
@@ -27,9 +51,19 @@ export default function WardrobePage() {
     writeValue('wardrobe-view', next);
   };
 
+  // An explicit lifecycle choice in the filters panel overrides the scope toggle.
+  const scopedFilters: WardrobeFilterState = {
+    ...filters,
+    lifeCycleStatuses: filters.lifeCycleStatuses.length
+      ? filters.lifeCycleStatuses
+      : scope === 'past'
+        ? DEPARTED_LIFE_CYCLE_STATUSES
+        : CURRENT_LIFE_CYCLE_STATUSES,
+  };
+
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: queryKeys.wardrobe.list(filters),
-    queryFn: () => wardrobeService.list(filters),
+    queryKey: queryKeys.wardrobe.list(scopedFilters),
+    queryFn: () => wardrobeService.list(scopedFilters),
   });
 
   const { data: allItems } = useQuery({
@@ -37,21 +71,25 @@ export default function WardrobePage() {
     queryFn: () => wardrobeService.list({}),
   });
 
-  const items = data ?? [];
-  const total = allItems?.length ?? 0;
+  const loaded = data ?? [];
+  const items = useMemo(() => applyQuickFilter(loaded, quickFilter), [loaded, quickFilter]);
+  // Praise badges describe clothes you still have, so departed garments are excluded from them.
+  const currentItems = (allItems ?? []).filter((item) => !hasDeparted(item.lifeCycleStatus));
+  const departed = (allItems ?? []).length - currentItems.length;
+  const total = currentItems.length;
   const activeFilters = countActiveFilters(filters);
 
   const stats = useMemo(() => {
-    const source = allItems ?? [];
+    const source = currentItems;
     return {
       needsRepair: source.filter((item) => item.lifeCycleStatus === 'Needs repair').length,
-      analysed: source.filter((item) => Boolean(item.analysis)).length,
-      underused: source.filter((item) => item.wearCount <= 3).length,
+      analysed: countAnalysed(source),
+      underused: countRarelyWorn(source),
       candidates: source.filter((item) =>
         (LIFE_CYCLE_ACTIONS as readonly string[]).includes(item.analysis?.recommendation ?? ''),
       ).length,
     };
-  }, [allItems]);
+  }, [currentItems]);
 
   return (
     <div>
@@ -79,10 +117,12 @@ export default function WardrobePage() {
             {total} items
           </Badge>
           {stats.analysed > 0 && (
-            <Badge tone="forest" size="md">
-              <Sparkles className="h-3 w-3" aria-hidden />
-              {stats.analysed} analysed
-            </Badge>
+            <FilterBadge
+              active={quickFilter === 'analysed'}
+              onClick={() => setQuickFilter(quickFilter === 'analysed' ? null : 'analysed')}
+              icon={<Sparkles className="h-3 w-3" aria-hidden />}
+              label={`${stats.analysed} analysed`}
+            />
           )}
           {stats.needsRepair > 0 && (
             <Badge tone="warning" size="md" dot>
@@ -90,10 +130,56 @@ export default function WardrobePage() {
             </Badge>
           )}
           {stats.underused > 0 && (
-            <Badge tone="peach" size="md">
-              {stats.underused} rarely worn
-            </Badge>
+            <FilterBadge
+              active={quickFilter === 'rarely-worn'}
+              onClick={() => setQuickFilter(quickFilter === 'rarely-worn' ? null : 'rarely-worn')}
+              label={`${stats.underused} rarely worn`}
+            />
           )}
+        </div>
+      )}
+
+      {quickFilter && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted">Showing:</span>
+          <button
+            type="button"
+            onClick={() => setQuickFilter(null)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-forest bg-forest-50 px-3 py-1.5 text-xs font-medium text-forest-800 hover:bg-forest-100"
+          >
+            {quickFilter === 'analysed' ? 'Analysed items' : 'Rarely worn (3 wears or fewer)'}
+            <X className="h-3 w-3" aria-hidden />
+            <span className="sr-only">Clear this filter</span>
+          </button>
+          <span className="text-xs text-muted">
+            {items.length} of {loaded.length} shown
+          </span>
+        </div>
+      )}
+
+      {departed > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Wardrobe scope">
+          {(
+            [
+              { value: 'current', label: 'Current wardrobe' },
+              { value: 'past', label: `Past items (${departed})` },
+            ] as const
+          ).map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => setScope(option.value)}
+              aria-pressed={scope === option.value}
+              className={cn(
+                'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                scope === option.value
+                  ? 'border-forest bg-forest text-white'
+                  : 'border-line-strong bg-white text-ink hover:border-forest-300',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -115,7 +201,18 @@ export default function WardrobePage() {
           onRetry={() => void refetch()}
         />
       ) : items.length === 0 ? (
-        activeFilters > 0 ? (
+        quickFilter ? (
+          <EmptyState
+            icon={<Filter className="h-6 w-6" aria-hidden />}
+            title={quickFilter === 'analysed' ? 'No analysed items here' : 'No rarely worn items here'}
+            description={
+              quickFilter === 'analysed'
+                ? 'Everything on screen is still waiting for its first analysis.'
+                : 'Nothing on screen has been worn three times or fewer.'
+            }
+            action={{ label: 'Show every item', onClick: () => setQuickFilter(null) }}
+          />
+        ) : activeFilters > 0 ? (
           <EmptyState
             icon={<Shirt className="h-6 w-6" />}
             title="No items match these filters"
@@ -142,5 +239,38 @@ export default function WardrobePage() {
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * A count badge that doubles as a filter toggle. Exists so the numbers above the grid answer the
+ * question they provoke — "which ones?" — instead of being decoration.
+ */
+function FilterBadge({
+  active,
+  onClick,
+  label,
+  icon,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+        active
+          ? 'border-forest bg-forest text-white'
+          : 'border-line-strong bg-white text-ink hover:border-forest-300 hover:bg-forest-50',
+      )}
+    >
+      {icon}
+      {label}
+    </button>
   );
 }

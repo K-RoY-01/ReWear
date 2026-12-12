@@ -80,7 +80,7 @@ const features = [
       'Completed circular transactions feed the sustainability log',
     ],
     limits: [
-      'ReWear does not process payments or arrange delivery',
+      'ReWear takes no payment; sales are cash on delivery',
       'Nothing is marked completed automatically — a participant confirms it',
     ],
     to: '/app/marketplace',

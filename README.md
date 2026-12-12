@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 84 backend integration tests (Supertest + Vitest), 26 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 84 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -60,7 +60,9 @@ Four features, no chatbot:
    correct anything that is wrong, then save to the wardrobe.
 2. **Outfit Recommender** — recommend outfits built **only** from garments the user actually owns.
 3. **Circular Marketplace** — list, browse, request, accept, complete, cancel; exchange, donation,
-   resale and repair service listing types.
+   resale and repair service listing types. Sales support **Buy now, cash on delivery**: the buyer
+   enters an exact delivery address, the order reserves the listing, and the cash is collected when
+   the item arrives. ReWear never takes a payment.
 4. **Sustainability Dashboard** — activity ledger, score with published formula, achievements, and
    monthly history derived from real rows.
 
@@ -382,6 +384,7 @@ Base path `/api`. Interactive documentation at **`/api/docs`**, machine-readable
 | Marketplace | `GET /api/marketplace/listings` (public, paginated, filterable) , `GET /api/marketplace/listings/:id` , `GET /api/marketplace/listings/mine` , `POST` · `PATCH` · `PATCH …/status` · `DELETE` , `GET /api/marketplace/locations` |
 | Requests | `GET /api/requests` (returns `{sent, received}`) , `POST /api/requests` , `GET /api/requests/:id` , `PATCH /api/requests/:id/status` , `POST /api/requests/:id/cancel` |
 | Transactions | `GET /api/transactions` , `GET /api/transactions/:id` , `PATCH /api/transactions/:id/status` |
+| Deliveries | `POST /api/marketplace/listings/:id/purchase` (address in the body) , `GET /api/deliveries` , `GET /api/deliveries/summary` , `POST /api/deliveries` |
 | Sustainability | `GET /api/sustainability/{summary,activities,monthly,activity-breakdown,score}` , `POST /api/sustainability/activities` , `POST /api/sustainability/score/snapshot` |
 | Notifications | `GET /api/notifications` , `GET /api/notifications/unread-count` , `PATCH /api/notifications/read-all` , `PATCH/DELETE /api/notifications/:id` , `PATCH /api/notifications/:id/read` |
 | Uploads | `POST /api/uploads/image` , `DELETE /api/uploads/image` |
@@ -616,7 +619,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 26 frontend tests
+npm test                    # 84 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by
@@ -775,7 +778,7 @@ Current integration status is reported by `GET /api/health`, which returns `data
 - **Notifications are in-app only.** There is no email or push transport; the notification table and
   inbox are real, delivery beyond the app is not.
 - **The score is not a climate metric.** It measures in-app activity by design.
-- **No payment processing.** "Sale" listing types record intent and price; money never moves.
+- **No payment processing.** Sales are cash on delivery: the order stores the exact address, the amount to collect and whether it was delivered, but ReWear never handles money and no courier is booked.
 - **Single-tenant demo scale.** Rate limits, indexes and pagination are production-shaped, but the
   project has not been load-tested.
 

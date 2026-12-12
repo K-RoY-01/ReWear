@@ -135,8 +135,33 @@ export default function AnalyzerResultPage() {
         ...draft.analysis,
         ...values,
       };
+      const name = itemName.trim() || defaultItemName(edited);
+
+      /*
+       * Re-analysing an item that is already in the wardrobe must update it. Creating a new item
+       * would leave the wardrobe with two copies of the same garment — the one you just re-analysed
+       * and the one you started from.
+       */
+      if (draft.itemId) {
+        await wardrobeService.update(draft.itemId, {
+          name,
+          category: edited.category,
+          color: edited.color,
+          colorFamily: edited.colorFamily,
+          pattern: edited.pattern,
+          style: [edited.style],
+          material: edited.material,
+          condition: edited.condition,
+          notes: draft.description,
+        });
+        await clothingAnalysisService.saveAnalysis(draft.itemId, edited);
+        const updated = await wardrobeService.get(draft.itemId);
+        if (!updated) throw new Error('The item was updated but could not be reloaded.');
+        return updated;
+      }
+
       const item = await wardrobeService.create({
-        name: itemName.trim() || defaultItemName(edited),
+        name,
         category: edited.category,
         color: edited.color,
         colorFamily: edited.colorFamily,
@@ -156,7 +181,12 @@ export default function AnalyzerResultPage() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.sustainability.all });
       setSavedItemId(item.id);
       clearDraft();
-      success('Saved to your wardrobe', `${item.name} is now available for outfit recommendations.`);
+      success(
+        draft?.itemId ? 'Analysis updated' : 'Saved to your wardrobe',
+        draft?.itemId
+          ? `${item.name} now carries the new analysis — its wardrobe entry was updated, not duplicated.`
+          : `${item.name} is now available for outfit recommendations.`,
+      );
     },
     onError: (error) =>
       toastError(
@@ -527,7 +557,7 @@ export default function AnalyzerResultPage() {
                 loadingLabel="Saving to wardrobe…"
               >
                 <Save className="h-4 w-4" aria-hidden />
-                Save to wardrobe
+                {draft?.itemId ? 'Update this item' : 'Save to wardrobe'}
               </Button>
               <Button variant="outline" onClick={() => navigate('/app/analyzer')}>
                 <RefreshCw className="h-4 w-4" aria-hidden />

@@ -12,6 +12,7 @@ import {
   XCircle,
   CheckCircle2,
   Clock,
+  Wallet,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Button, ButtonLink } from '@/components/common/Button';
@@ -24,6 +25,7 @@ import { Tabs } from '@/components/common/Tabs';
 import { useToast } from '@/contexts/ToastContext';
 import { marketplaceService } from '@/services/marketplace.service';
 import { requestService } from '@/services/request.service';
+import { deliveryService } from '@/services/delivery.service';
 import { queryKeys } from '@/lib/query-keys';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import type { MarketplaceListing } from '@/types';
@@ -52,6 +54,15 @@ export default function MyListingsPage() {
   const requestsQuery = useQuery({
     queryKey: queryKeys.requests.mine,
     queryFn: () => requestService.listMine(),
+  });
+
+  /*
+   * Sales totals come from the delivery records rather than from the listings: "sold" means the order
+   * was actually delivered and the cash collected, not that someone clicked buy.
+   */
+  const salesQuery = useQuery({
+    queryKey: queryKeys.deliveries.summary,
+    queryFn: () => deliveryService.summary(),
   });
 
   const statusMutation = useMutation({
@@ -118,6 +129,45 @@ export default function MyListingsPage() {
         </div>
       </PageHeader>
 
+      {salesQuery.data && (salesQuery.data.collectedCount > 0 || salesQuery.data.dueCount > 0) && (
+        <Card className="mb-4 p-4">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-forest" aria-hidden />
+            <h2 className="font-serif text-[1.0625rem]">Sales</h2>
+            <Badge tone="warning">Cash on delivery</Badge>
+          </div>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-forest-50 p-3">
+              <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-forest-800">
+                Cash collected
+              </dt>
+              <dd className="mt-0.5 font-serif text-2xl text-forest-900">
+                {formatCurrency(salesQuery.data.collected, salesQuery.data.currency)}
+              </dd>
+              <dd className="text-2xs text-forest-800">
+                {salesQuery.data.collectedCount} delivered order
+                {salesQuery.data.collectedCount === 1 ? '' : 's'}
+              </dd>
+            </div>
+            <div className="rounded-xl bg-cream p-3">
+              <dt className="text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
+                To collect on delivery
+              </dt>
+              <dd className="mt-0.5 font-serif text-2xl">
+                {formatCurrency(salesQuery.data.due, salesQuery.data.currency)}
+              </dd>
+              <dd className="text-2xs text-muted">
+                {salesQuery.data.dueCount} order{salesQuery.data.dueCount === 1 ? '' : 's'} on the way
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-2xs leading-relaxed text-muted">
+            You collect cash when you hand the item over, then mark the order delivered. ReWear takes
+            no payment and arranges no courier.
+          </p>
+        </Card>
+      )}
+
       {listingsQuery.isLoading ? (
         <SkeletonRows count={4} />
       ) : listingsQuery.isError ? (
@@ -164,7 +214,7 @@ export default function MyListingsPage() {
                       <Badge tone="neutral">{listing.listingType}</Badge>
                       <Badge tone="neutral">{listing.category}</Badge>
                       {listing.price != null && (
-                        <Badge tone="clay">{formatCurrency(listing.price, listing.currency ?? 'USD')}</Badge>
+                        <Badge tone="clay">{formatCurrency(listing.price, listing.currency ?? 'BDT')}</Badge>
                       )}
                       {pendingCount > 0 && (
                         <Badge tone="warning">

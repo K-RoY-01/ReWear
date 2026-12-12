@@ -33,22 +33,29 @@ const MONTH_LABELS = [
   'Dec',
 ];
 
+/**
+ * Local-time month key.
+ *
+ * Timestamps are stored in UTC, but "which month was this?" is a local question: an action logged at
+ * 01:00 on 1 December in Dhaka is 19:00 on 30 November UTC, and bucketing by UTC filed it under the
+ * previous month — invisible for most of the month, then wrong at every month boundary.
+ */
 function monthKey(date: Date) {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function lastMonths(count: number) {
   const months: { key: string; label: string }[] = [];
   const now = new Date();
   for (let index = count - 1; index >= 0; index -= 1) {
-    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - index, 1));
+    const date = new Date(now.getFullYear(), now.getMonth() - index, 1);
     months.push({
       key: monthKey(date),
       /*
        * The full year, not two digits: "Dec 26" was read as 26 December by a real user. The axis
        * label must survive being the only thing on screen.
        */
-      label: `${MONTH_LABELS[date.getUTCMonth()]} ${date.getUTCFullYear()}`,
+      label: `${MONTH_LABELS[date.getMonth()]} ${date.getFullYear()}`,
     });
   }
   return months;

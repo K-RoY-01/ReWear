@@ -17,6 +17,11 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
   password: z.string().min(1, 'Enter your password.'),
+  /**
+   * "Remember me". True keeps the session for SESSION_REMEMBER_DAYS; false makes it a browser
+   * session that ends when the browser closes. Optional so existing clients keep working.
+   */
+  remember: z.boolean().optional(),
 });
 
 export const changePasswordSchema = z.object({

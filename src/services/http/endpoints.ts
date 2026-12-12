@@ -25,6 +25,8 @@ export const endpoints = {
     create: '/wardrobe',
     detail: (id: string) => `/wardrobe/${id}`,
     wear: (id: string) => `/wardrobe/${id}/wear`,
+    repair: (id: string) => `/wardrobe/${id}/repair`,
+    donate: (id: string) => `/wardrobe/${id}/donate`,
     analysis: (id: string) => `/wardrobe/${id}/analysis`,
   },
   ai: {
@@ -40,6 +42,7 @@ export const endpoints = {
     mine: '/marketplace/listings/mine',
     detail: (id: string) => `/marketplace/listings/${id}`,
     status: (id: string) => `/marketplace/listings/${id}/status`,
+    purchase: (id: string) => `/marketplace/listings/${id}/purchase`,
     locations: '/marketplace/locations',
   },
   requests: {
@@ -51,6 +54,10 @@ export const endpoints = {
   transactions: {
     list: '/transactions',
     status: (id: string) => `/transactions/${id}/status`,
+  },
+  deliveries: {
+    list: '/deliveries',
+    summary: '/deliveries/summary',
   },
   sustainability: {
     summary: '/sustainability/summary',

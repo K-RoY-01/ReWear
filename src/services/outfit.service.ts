@@ -51,7 +51,38 @@ export const outfitService = {
         { preferences, wardrobe: wardrobe.map(({ id, name, category, colorFamily, style, condition, wearCount }) => ({ id, name, category, colorFamily, style, condition, wearCount })) },
         { timeoutMs: config.timeouts.ai },
       );
-      return validateRecommendations(response, wardrobe);
+
+      /*
+       * The server is asked to include a selected garment, and now enforces it. This is the client's
+       * own check on top: a browser can outlive a server build, and "the model ignored my choice" is
+       * not something the person looking at the screen can verify or work around. So an outfit that
+       * leaves out every selected item is never displayed, whatever the backend answered.
+       */
+      const selected = preferences.itemIds ?? [];
+      const validated = validateRecommendations(response, wardrobe);
+
+      if (selected.length > 0) {
+        const keeps = validated.outfits.filter((outfit) =>
+          outfit.itemIds.some((id) => selected.includes(id)),
+        );
+
+        if (keeps.length === 0) {
+          const local = runDemoOutfitRecommendations(wardrobe, preferences);
+          return {
+            outfits: validateRecommendations(
+              { outfits: local.outfits, rejectedItemIds: local.rejectedItemIds, source: 'demo' },
+              wardrobe,
+            ).outfits,
+            rejectedItemIds: local.rejectedItemIds,
+            source: 'demo',
+            engine: 'Selection-anchored recommender — the live model left out your chosen item',
+          };
+        }
+
+        return { ...validated, outfits: keeps };
+      }
+
+      return validated;
     }
 
     await latency();

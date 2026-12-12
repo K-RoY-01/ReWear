@@ -138,6 +138,7 @@ export function computeScore(activities: { activityType: PrismaActivityType }[])
     maxScore: SCORE_MAX,
     level: {
       name: currentLevel.name,
+      threshold: currentLevel.threshold,
       index: currentIndex,
       next: nextLevel ? { name: nextLevel.name, threshold: nextLevel.threshold } : null,
     },

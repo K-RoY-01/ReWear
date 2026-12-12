@@ -142,7 +142,7 @@ export const marketplaceService = {
       brand: payload.brand,
       images: payload.images,
       price: payload.listingType === 'Sale' ? Number(payload.price ?? 0) : null,
-      currency: 'USD',
+      currency: 'BDT',
       exchangePreference: payload.listingType === 'Exchange' ? payload.exchangePreference : undefined,
       donationNote: payload.listingType === 'Donation' ? payload.donationNote : undefined,
       repairDetails:

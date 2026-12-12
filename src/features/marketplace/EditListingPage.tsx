@@ -8,6 +8,7 @@ import { ErrorState, PageLoader } from '@/components/common/States';
 import { ListingForm } from './ListingForm';
 import { useToast } from '@/contexts/ToastContext';
 import { marketplaceService } from '@/services/marketplace.service';
+import { wardrobeService } from '@/services/wardrobe.service';
 import { queryKeys } from '@/lib/query-keys';
 import type { ListingFormPayload } from '@/services/listing-types';
 import type { MarketplaceListing } from '@/types';
@@ -44,10 +45,17 @@ export default function EditListingPage() {
     queryFn: () => marketplaceService.get(listingId),
   });
 
+  // The same options the create form offers, so an existing listing can be linked (or unlinked).
+  const wardrobeQuery = useQuery({
+    queryKey: queryKeys.wardrobe.list({}),
+    queryFn: () => wardrobeService.list(),
+  });
+
   const mutation = useMutation({
     mutationFn: (payload: ListingFormPayload) => marketplaceService.update(listingId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.marketplace.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wardrobe.all });
       success('Listing updated', 'Your changes are live.');
       navigate('/app/listings');
     },
@@ -97,12 +105,20 @@ export default function EditListingPage() {
         )}
       </PageHeader>
 
+      {/* Without wardrobeOptions the picker had nothing to offer, so an existing listing could
+          never be linked — and an unlinked listing cannot update a wardrobe item when it completes. */}
       <ListingForm
         defaultValues={toDefaults(listing)}
         onSubmit={(values) => mutation.mutate(values)}
         submitting={mutation.isPending}
         submitLabel="Save changes"
         serverError={serverError}
+        wardrobeOptions={(wardrobeQuery.data ?? []).map((item) => ({
+          id: item.id,
+          name: item.name,
+          imageUrl: item.imageUrl,
+          category: item.category,
+        }))}
       />
     </div>
   );

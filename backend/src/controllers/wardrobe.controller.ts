@@ -43,6 +43,22 @@ export async function recordWear(req: Request, res: Response) {
   return ok(res, await wardrobeService.recordWear(userId(req), req.params.id as string, req.body?.notes));
 }
 
+export async function completeRepair(req: Request, res: Response) {
+  return ok(
+    res,
+    await wardrobeService.completeRepair(userId(req), req.params.id as string),
+    'Repair completed — a circular action was recorded.',
+  );
+}
+
+export async function completeDonation(req: Request, res: Response) {
+  return ok(
+    res,
+    await wardrobeService.completeDonation(userId(req), req.params.id as string),
+    'Donation confirmed — a circular action was recorded.',
+  );
+}
+
 export async function analysisHistory(req: Request, res: Response) {
   return ok(res, await analysisService.historyForItem(userId(req), req.params.id as string));
 }

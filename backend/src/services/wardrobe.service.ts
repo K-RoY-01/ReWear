@@ -228,6 +228,72 @@ export async function recordWear(userId: string, id: string, notes?: string) {
   });
 }
 
+/**
+ * Completing a repair or a donation is what earns the circular credit, so these write the activity
+ * row themselves.
+ *
+ * The browser used to handle this: `completeRepair` fell through to the demo implementation even in
+ * API mode, so it patched the item's status on the server and then logged the activity into the
+ * visitor's own localStorage — where nothing reads it. The item changed, the Sustainability page did
+ * not, and the action was silently lost.
+ */
+export async function completeRepair(userId: string, id: string) {
+  return recordLifecycleActivity(userId, id, {
+    status: 'IN_WARDROBE',
+    activityType: 'CLOTHING_REPAIRED',
+    description: (name) => `Repaired ${name} instead of replacing it.`,
+    prefix: 'repair',
+  });
+}
+
+export async function completeDonation(userId: string, id: string) {
+  return recordLifecycleActivity(userId, id, {
+    status: 'DONATED',
+    activityType: 'CLOTHING_DONATED',
+    description: (name) => `Donated ${name} to another member.`,
+    prefix: 'donation',
+  });
+}
+
+async function recordLifecycleActivity(
+  userId: string,
+  id: string,
+  options: {
+    status: 'IN_WARDROBE' | 'DONATED';
+    activityType: 'CLOTHING_REPAIRED' | 'CLOTHING_DONATED';
+    description: (name: string) => string;
+    prefix: string;
+  },
+) {
+  const item = await prisma.clothingItem.findFirst({
+    where: { id, userId },
+    select: { id: true, name: true },
+  });
+  if (!item) throw notFound('That item is not in your wardrobe.');
+
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.clothingItem.update({
+      where: { id },
+      data: { lifecycleStatus: options.status },
+      include: withRelations,
+    });
+
+    await notificationService.logActivity(tx, {
+      userId,
+      activityType: options.activityType,
+      description: options.description(item.name),
+      clothingItemId: id,
+      activityDate: now,
+      // One credit per item per day, matching the wear event's rule.
+      dedupeKey: `${options.prefix}:${id}:${now.toISOString().slice(0, 10)}`,
+    });
+
+    return serializeClothingItem(row as ClothingItemWithRelations);
+  });
+}
+
 export async function counts(userId: string) {
   const [total, inWardrobe, needsRepair, listed] = await Promise.all([
     prisma.clothingItem.count({ where: { userId } }),

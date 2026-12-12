@@ -37,6 +37,7 @@ import {
   WEATHER_OPTIONS,
   type ClothingCategory,
   type ColorFamily,
+  hasDeparted,
   type ColorPreference,
   type Occasion,
   type OutfitPreferences,
@@ -94,8 +95,7 @@ export default function OutfitRecommenderPage() {
     () =>
       wardrobe.filter(
         (item) =>
-          !['Donated', 'Exchanged', 'Recycled'].includes(item.lifeCycleStatus) &&
-          !preferences.avoidColors.includes(item.colorFamily),
+          !hasDeparted(item.lifeCycleStatus) && !preferences.avoidColors.includes(item.colorFamily),
       ),
     [wardrobe, preferences.avoidColors],
   );
@@ -318,7 +318,8 @@ export default function OutfitRecommenderPage() {
               {selectedCount > 0 && (
                 <p className="mt-2 flex items-center justify-center gap-1.5 text-2xs text-forest-800">
                   <Check className="h-3 w-3" aria-hidden />
-                  Using only your {selectedCount} selected item{selectedCount === 1 ? '' : 's'}
+                  Every outfit will include your {selectedCount} selected item
+                  {selectedCount === 1 ? '' : 's'}
                 </p>
               )}
             </div>

@@ -109,6 +109,8 @@ export interface OutfitPromptInput {
     condition: string;
     wearCount: number;
   }[];
+  /** Ids the user picked by hand — every returned outfit must contain at least one. */
+  mustInclude?: { id: string; name: string }[];
 }
 
 export function buildOutfitPrompt(input: OutfitPromptInput): string {
@@ -118,6 +120,18 @@ export function buildOutfitPrompt(input: OutfitPromptInput): string {
         `- id=${item.id} | ${item.name} | ${item.category} | colour: ${item.colorFamily} | style: ${item.style.join('/') || 'unspecified'} | condition: ${item.condition} | worn ${item.wearCount}×`,
     )
     .join('\n');
+
+  /*
+   * A selection is a constraint, not a hint. The user pointed at specific garments and expects to see
+   * them; a prompt that merely lists them among the wardrobe lets the model ignore the choice.
+   */
+  const mustIncludeLines = input.mustInclude?.length
+    ? [
+        '',
+        'MUST APPEAR (every outfit must contain at least one of these ids)',
+        input.mustInclude.map((item) => `- id=${item.id} | ${item.name}`).join('\n'),
+      ]
+    : [];
 
   return [
     'PREFERENCES',
@@ -132,6 +146,7 @@ export function buildOutfitPrompt(input: OutfitPromptInput): string {
     '',
     'WARDROBE (the only allowed ids)',
     wardrobeLines,
+    ...mustIncludeLines,
     '',
     'Return the JSON object described in your instructions.',
   ]

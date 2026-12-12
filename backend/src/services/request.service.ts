@@ -10,6 +10,7 @@
  *     unique index so concurrent requests cannot slip through;
  *   - a listing that is inactive/completed accepts no new requests.
  */
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors';
 import { requestTypeForListing, requestStatusMap } from '../utils/enums';
@@ -78,6 +79,8 @@ export interface CreateRequestInput {
   listingId: string;
   message?: string;
   offeredItemId?: string;
+  /** A price the buyer is offering for a sale. Omitted means the asking price stands. */
+  offerPrice?: number;
 }
 
 export async function create(input: CreateRequestInput): Promise<MarketplaceRequest> {
@@ -97,6 +100,19 @@ export async function create(input: CreateRequestInput): Promise<MarketplaceRequ
   }
   if (listing.status !== 'ACTIVE') {
     throw conflict('This listing is not accepting requests right now.');
+  }
+
+  /*
+   * An offer is only meaningful on a sale, and it has to be a real number — a request that says
+   * "BDT 0" would otherwise book a delivery nobody pays for.
+   */
+  if (input.offerPrice !== undefined && input.offerPrice !== null) {
+    if (listing.listingType !== 'RESALE') {
+      throw badRequest('Only sale listings can take a price offer.');
+    }
+    if (!Number.isFinite(input.offerPrice) || input.offerPrice <= 0) {
+      throw badRequest('Enter an offer above zero, or leave it empty to accept the asking price.');
+    }
   }
 
   let offeredItemName: string | null = null;
@@ -129,6 +145,10 @@ export async function create(input: CreateRequestInput): Promise<MarketplaceRequ
         message: input.message?.trim() || null,
         offeredItemId: input.offeredItemId ?? null,
         offeredItemName,
+        offerPrice:
+          input.offerPrice !== undefined && input.offerPrice !== null
+            ? new Prisma.Decimal(input.offerPrice)
+            : null,
       },
       include: withRelations,
     });

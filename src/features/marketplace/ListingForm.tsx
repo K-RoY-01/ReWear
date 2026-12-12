@@ -56,6 +56,13 @@ export function ListingForm({
   const [listingType, setListingType] = useState<ListingType>(
     (defaultValues?.listingType as ListingType) ?? 'Exchange',
   );
+  /*
+   * Kept outside react-hook-form because linking is optional and has a "none" state; the schema
+   * would have to model that emptiness for no benefit.
+   */
+  const [wardrobeItemId, setWardrobeItemId] = useState<string>(
+    defaultValues?.wardrobeItemId ?? '',
+  );
 
   const {
     register,
@@ -87,6 +94,9 @@ export function ListingForm({
   const images = watch('images');
   const title = watch('title');
   const description = watch('description');
+  const category = watch('category');
+  const condition = watch('condition');
+  const location = watch('location');
 
   useEffect(() => {
     reset({
@@ -106,18 +116,24 @@ export function ListingForm({
       images: defaultValues?.images ?? [],
     });
     if (defaultValues?.listingType) setListingType(defaultValues.listingType as ListingType);
+    setWardrobeItemId(defaultValues?.wardrobeItemId ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultValues]);
 
-  const completion = useMemo(() => {
-    const checks = [
+  /*
+   * One boolean per row of "Listing readiness" — keep the two lists in step. The fourth check used
+   * to be `Boolean(wardrobeItemId) || true`, which is always true and made the percentage a lie.
+   */
+  const readiness = useMemo(
+    () => [
       images.length > 0,
       title.trim().length >= 6,
       description.trim().length >= 20,
-      Boolean(defaultValues?.wardrobeItemId) || true,
-    ];
-    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [images.length, title, description, defaultValues?.wardrobeItemId]);
+      Boolean(category && condition && location.trim()),
+    ],
+    [images.length, title, description, category, condition, location],
+  );
+  const completion = Math.round((readiness.filter(Boolean).length / readiness.length) * 100);
 
   const submit = handleSubmit((values) => {
     void onSubmit({
@@ -135,7 +151,7 @@ export function ListingForm({
       size: values.size || undefined,
       brand: values.brand || undefined,
       images: values.images,
-      wardrobeItemId: defaultValues?.wardrobeItemId ?? null,
+      wardrobeItemId: wardrobeItemId || null,
     });
   });
 
@@ -311,7 +327,7 @@ export function ListingForm({
 
               {listingType === 'Sale' && (
                 <Field
-                  label="Asking price (USD)"
+                  label="Asking price (BDT)"
                   htmlFor="listing-price"
                   required
                   error={errors.price?.message}
@@ -322,7 +338,7 @@ export function ListingForm({
                     type="number"
                     min={0}
                     step={1}
-                    placeholder="e.g. 42"
+                    placeholder="e.g. 300"
                     invalid={Boolean(errors.price)}
                     {...register('price')}
                   />
@@ -370,24 +386,38 @@ export function ListingForm({
               error={errors.images?.message as string | undefined}
             />
 
-            {wardrobeOptions.length > 0 && (
+            {/*
+              This was a disabled single-option select: it looked like a dropdown but could not be
+              used, so a listing could only ever be linked when it was started from the wardrobe
+              page. It is a real choice now, including "Not linked".
+            */}
+            {wardrobeOptions.length > 0 ? (
               <div className="mt-4 border-t border-line pt-3">
-                <p className="field-label">Link to a wardrobe item</p>
+                <label className="field-label" htmlFor="wardrobeItemId">
+                  Link to a wardrobe item
+                </label>
                 <Select
+                  id="wardrobeItemId"
                   aria-label="Link to a wardrobe item"
-                  value={defaultValues?.wardrobeItemId ?? ''}
-                  disabled
-                  className="bg-cream"
+                  value={wardrobeItemId}
+                  onChange={(event) => setWardrobeItemId(event.target.value)}
                 >
-                  <option value={defaultValues?.wardrobeItemId ?? ''}>
-                    {wardrobeOptions.find((item) => item.id === defaultValues?.wardrobeItemId)?.name ??
-                      'Not linked'}
-                  </option>
+                  <option value="">Not linked</option>
+                  {wardrobeOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
                 </Select>
                 <p className="field-hint">
                   Linked items are marked as <strong>Listed</strong> in your wardrobe.
                 </p>
               </div>
+            ) : (
+              <p className="mt-4 border-t border-line pt-3 text-2xs leading-relaxed text-muted">
+                Add something to your wardrobe first if you want this listing linked to an item you
+                already own.
+              </p>
             )}
           </Card>
 
@@ -398,10 +428,10 @@ export function ListingForm({
             </div>
             <ul className="mt-3 space-y-1.5 text-xs">
               {[
-                { done: images.length > 0, label: 'At least one photo' },
-                { done: title.trim().length >= 6, label: 'A clear title' },
-                { done: description.trim().length >= 20, label: 'An honest description' },
-                { done: true, label: 'Category, condition and location' },
+                { done: readiness[0], label: 'At least one photo' },
+                { done: readiness[1], label: 'A clear title' },
+                { done: readiness[2], label: 'An honest description' },
+                { done: readiness[3], label: 'Category, condition and location' },
               ].map((row) => (
                 <li key={row.label} className="flex items-center gap-2">
                   <span

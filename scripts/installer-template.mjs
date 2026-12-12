@@ -267,6 +267,20 @@ function parseDatabaseUrl(url) {
   }
 }
 
+/**
+ * The connection-string prompt is easy to misread as "type your PostgreSQL password". If the answer
+ * is not a URL, treat it as a password and build the URL around it. Anything else is rejected so it
+ * can never reach Prisma, which only reports it later as P1012 "the URL must start with the
+ * protocol `postgresql://`" — an error that names neither the file nor the mistake.
+ */
+function normalizeDatabaseUrl(input) {
+  const value = String(input || '').trim().replace(/^["']|["']$/g, '');
+  if (!value) return null;
+  if (/^postgres(ql)?:\/\//i.test(value)) return value;
+  if (/^[a-z]+:\/\//i.test(value)) return null; // a real URL, but the wrong kind
+  return `postgresql://postgres:${encodeURIComponent(value)}@127.0.0.1:5432/rewear`;
+}
+
 /** Rewrites key=value lines in an .env file, keeping comments and order. */
 function setEnvValue(contents, key, value) {
   const line = `${key}=${value}`;
@@ -348,17 +362,35 @@ async function configureDatabase(root, opts) {
   const backend = path.join(root, 'backend');
   const envPath = path.join(backend, '.env');
 
-  let url = opts.databaseUrl;
+  const suggested = 'postgresql://postgres:postgres@127.0.0.1:5432/rewear';
+  let url = opts.databaseUrl ? normalizeDatabaseUrl(opts.databaseUrl) : null;
+  if (opts.databaseUrl && !url) {
+    throw new SetupError(
+      'The --database-url value is not a PostgreSQL URL.',
+      `Expected something like ${suggested}`,
+    );
+  }
+
   if (!url) {
-    const suggested = 'postgresql://postgres:postgres@127.0.0.1:5432/rewear';
     if (opts.yes || !process.stdin.isTTY) {
       url = suggested;
       note(`Using DATABASE_URL=${suggested} (pass --database-url to change it).`);
     } else {
-      url = await ask(
-        `      PostgreSQL connection string\n      ${dim('[') + suggested + dim(']')}: `,
-        suggested,
-      );
+      for (let attempt = 0; attempt < 3 && !url; attempt += 1) {
+        const answer = await ask(
+          `      PostgreSQL connection string — the whole URL, or just the password\n      ${dim('[') + suggested + dim(']')}: `,
+          suggested,
+        );
+        url = normalizeDatabaseUrl(answer);
+        if (!url) {
+          warn('That does not look like a connection string. Example: ' + suggested);
+          continue;
+        }
+        if (!/^postgres(ql)?:\/\//i.test(String(answer).trim())) {
+          note(`Read that as the password — using DATABASE_URL=${url.replace(/:([^:@]*):/, ':***:')}`);
+        }
+      }
+      if (!url) url = suggested;
     }
   }
 

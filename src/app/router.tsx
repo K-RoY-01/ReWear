@@ -31,6 +31,7 @@ const OutfitDetailPage = lazy(() => import('@/features/outfit-recommender/Outfit
 const SavedOutfitsPage = lazy(() => import('@/features/outfit-recommender/SavedOutfitsPage'));
 const MarketplacePage = lazy(() => import('@/features/marketplace/MarketplacePage'));
 const ListingDetailPage = lazy(() => import('@/features/marketplace/ListingDetailPage'));
+const CheckoutPage = lazy(() => import('@/features/marketplace/CheckoutPage'));
 const CreateListingPage = lazy(() => import('@/features/marketplace/CreateListingPage'));
 const EditListingPage = lazy(() => import('@/features/marketplace/EditListingPage'));
 const MyListingsPage = lazy(() => import('@/features/marketplace/MyListingsPage'));
@@ -150,6 +151,10 @@ const router = createBrowserRouter(
         {
           path: 'marketplace/:listingId',
           element: withSuspense(<ListingDetailPage />),
+        },
+        {
+          path: 'checkout/:listingId',
+          element: withSuspense(<CheckoutPage />),
         },
         { path: 'listings', element: withSuspense(<MyListingsPage />) },
         {

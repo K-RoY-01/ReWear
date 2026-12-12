@@ -135,9 +135,36 @@ export type ListingFormValues = z.infer<typeof listingSchema>;
 export const requestSchema = z.object({
   message: z.string().trim().min(10, 'Add a short message (10+ characters)').max(500, 'Message is too long'),
   offeredItemId: z.string().optional(),
+  /*
+   * A buyer's offer on a sale. Empty string is what an untouched number input holds, so it has to be
+   * an accepted value rather than a validation error — "no offer" is a legitimate answer.
+   */
+  offerPrice: z
+    .union([z.literal(''), z.coerce.number().positive('Enter an amount above zero')])
+    .optional(),
 });
 
 export type RequestValues = z.infer<typeof requestSchema>;
+
+/*
+ * Cash-on-delivery checkout. The address is the only input, and it has to be complete enough for a
+ * courier to actually find someone — a name, a callable number, a street address and a city.
+ */
+export const deliverySchema = z.object({
+  recipientName: z.string().trim().min(2, 'Who should the courier ask for?').max(80),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\-\s()]{6,20}$/, 'Enter a phone number the courier can call on arrival.'),
+  addressLine1: z.string().trim().min(8, 'Enter the full address — house, road and area.').max(200),
+  addressLine2: z.string().trim().max(200).optional(),
+  city: z.string().trim().min(2, 'Which city or town is this going to?').max(80),
+  postcode: z.string().trim().max(20).optional(),
+  landmark: z.string().trim().max(160).optional(),
+  instructions: z.string().trim().max(400).optional(),
+});
+
+export type DeliveryValues = z.infer<typeof deliverySchema>;
 
 export const profileSchema = z.object({
   name: z.string().trim().min(2, 'Enter your full name').max(80, 'Name is too long'),

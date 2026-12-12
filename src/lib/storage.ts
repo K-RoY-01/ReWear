@@ -52,6 +52,11 @@ export const storage = {
     listeners.get(key)?.forEach((fn) => fn());
   },
 
+  /** Fire subscribers without touching stored data — used when the session moved to another area. */
+  notify(key: string): void {
+    listeners.get(key)?.forEach((fn) => fn());
+  },
+
   /** Subscribe to writes for a key (used by cross-tab sync). */
   subscribe(key: string, fn: Listener) {
     const set = listeners.get(key) ?? new Set<Listener>();

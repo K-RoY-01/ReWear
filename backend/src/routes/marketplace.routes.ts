@@ -7,6 +7,7 @@ import {
   createListingSchema,
   listingQuerySchema,
   listingStatusSchema,
+  purchaseSchema,
   updateListingSchema,
 } from '../validators/marketplace.validators';
 import { idParam } from '../validators/wardrobe.validators';
@@ -49,6 +50,13 @@ router.patch(
   validateParams(idParam),
   validateBody(listingStatusSchema),
   asyncHandler(controller.setStatus),
+);
+router.post(
+  '/listings/:id/purchase',
+  requireAuth,
+  validateParams(idParam),
+  validateBody(purchaseSchema),
+  asyncHandler(controller.purchase),
 );
 router.delete(
   '/listings/:id',

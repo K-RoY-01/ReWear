@@ -70,6 +70,11 @@ export async function removeListing(req: Request, res: Response) {
   return ok(res, { ok: true }, 'Listing removed.');
 }
 
+export async function purchase(req: Request, res: Response) {
+  const result = await marketplaceService.purchase(userId(req), req.params.id as string, req.body);
+  return created(res, result, 'Order placed. Cash is collected when it arrives.');
+}
+
 export async function locations(_req: Request, res: Response) {
   return ok(res, await marketplaceService.locations());
 }

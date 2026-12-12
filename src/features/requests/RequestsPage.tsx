@@ -24,7 +24,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { requestService } from '@/services/request.service';
 import { transactionService } from '@/services/transaction.service';
 import { queryKeys } from '@/lib/query-keys';
-import { formatDate, relativeTime } from '@/lib/utils';
+import { formatCurrency, formatDate, relativeTime } from '@/lib/utils';
 import type { MarketplaceRequest } from '@/types';
 
 const STATUS_TABS = [
@@ -57,6 +57,9 @@ export default function RequestsPage() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.marketplace.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.sustainability.all });
+    // Completing a transaction changes the linked item's lifecycle status, so the wardrobe list is
+    // stale too — without this the item kept showing as available until a manual refresh.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.wardrobe.all });
   };
 
   const respondMutation = useMutation({
@@ -73,7 +76,9 @@ export default function RequestsPage() {
       if (request.status === 'Accepted') {
         success(
           'Request accepted',
-          'A transaction has been opened. It stays active until someone marks it completed.',
+          request.type === 'Resale Interest'
+            ? 'A transaction has been opened. The buyer adds a delivery address, and you collect the cash when it arrives.'
+            : 'A transaction has been opened. It stays active until someone marks it completed.',
         );
       } else {
         info('Request declined', `${request.requesterName} has been notified.`);
@@ -279,6 +284,17 @@ export default function RequestsPage() {
                         Offered in exchange: <span className="font-medium text-ink">{request.offeredItemName}</span>
                       </p>
                     )}
+
+                    {request.offerPrice ? (
+                      <p className="mt-1.5 text-2xs text-muted">
+                        Offered price:{' '}
+                        <span className="font-medium text-ink">
+                          {formatCurrency(request.offerPrice, 'BDT')}
+                        </span>
+                        {request.status === 'Accepted' &&
+                          ' — accepted, so this is the amount the buyer pays from Transactions.'}
+                      </p>
+                    ) : null}
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       {canRespond && (

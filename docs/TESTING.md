@@ -9,8 +9,8 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 4 | 26 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **16** | **110** | | |
+| Frontend unit and component tests | 18 | 84 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **30** | **168** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -85,6 +85,20 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `api-client.test.ts` | 8 | Request wrapping, error mapping, session recovery, AI request budget |
 | `login-page.test.tsx` | 6 | Sign-in form behaviour and accessibility labels |
 | `month-labels.test.ts` | 3 | Month labels carry the full year; demo and API formats match |
+| `remember-me.test.ts` | 5 | "Remember me" chooses localStorage or sessionStorage; sign-out clears both |
+| `tailwind-spacing.test.ts` | 1 | No fractional height/width class that Tailwind 3 silently drops |
+| `listing-form-link.test.tsx` | 4 | The wardrobe-item picker is a live choice, sends the link, and degrades honestly |
+| `sustainability-charts.test.ts` | 8 | Score bar measures between levels; activity colours are stable |
+| `sustainability-series.test.ts` | 5 | The cumulative line adds circular actions, outfits and analyses |
+| `analyzer-reuse.test.tsx` | 5 | Re-analysis carries the source item and its photo through the draft |
+| `transaction-lifecycle.test.ts` | 3 | A completed exchange/donation/resale updates the garment's status |
+| `exchange-swap.test.ts` | 1 | A completed exchange moves both garments between the two wardrobes |
+| `wardrobe-scope.test.ts` | 3 | Departed garments leave the active wardrobe and appear under "Past items" |
+| `wardrobe-quick-filters.test.ts` | 4 | The analysed / rarely-worn badges filter the same set they count |
+| `outfit-selection.test.ts` | 6 | Every generated outfit contains a garment the user selected; departed garments never appear |
+| `outfit-client-guard.test.ts` | 2 | The browser rejects server outfits that omit the selection |
+| `marketplace-currency.test.ts` | 3 | Prices are taka end to end; legacy USD listings are relabelled on load |
+| `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when it is delivered, and cancelling re-lists the item |
 
 ## What is not covered by automation
 

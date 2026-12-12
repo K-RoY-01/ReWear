@@ -9,6 +9,7 @@
 import { images } from '@/assets/images';
 import { daysAgo, uid } from '@/lib/utils';
 import type {
+  Delivery,
   AppNotification,
   CircularTransaction,
   ClothingItem,
@@ -20,7 +21,11 @@ import type {
   User,
 } from '@/types';
 
-export const DEMO_DB_VERSION = 2;
+/*
+ * Bumped to 4 when sales became cash-on-delivery orders: the demo database is one persisted object,
+ * so a stored copy without `deliveries` would fail validation and every screen would reseed anyway.
+ */
+export const DEMO_DB_VERSION = 4;
 
 export const USER_AYESHA = 'user_ayesha';
 export const USER_MAYA = 'user_maya';
@@ -551,8 +556,8 @@ const listings: MarketplaceListing[] = [
     size: 'EU 40',
     brand: 'Veja',
     images: [images.whiteSneakers],
-    price: 42,
-    currency: 'USD',
+    price: 1850,
+    currency: 'BDT',
     location: 'Mohammadpur, Dhaka',
     sellerId: USER_RAHIM,
     sellerName: 'Rahim Hasan',
@@ -616,8 +621,8 @@ const listings: MarketplaceListing[] = [
     listingType: 'Sale',
     size: 'One size',
     images: [images.leatherSatchel],
-    price: 28,
-    currency: 'USD',
+    price: 1450,
+    currency: 'BDT',
     location: 'Chattogram',
     sellerId: USER_RAHIM,
     sellerName: 'Rahim Hasan',
@@ -717,8 +722,8 @@ const listings: MarketplaceListing[] = [
     listingType: 'Sale',
     size: 'M',
     images: [images.tanLinenBlazer],
-    price: 55,
-    currency: 'USD',
+    price: 2400,
+    currency: 'BDT',
     location: 'Gulshan, Dhaka',
     sellerId: USER_MAYA,
     sellerName: 'Maya Chowdhury',
@@ -839,6 +844,33 @@ const requests: MarketplaceRequest[] = [
   },
 ];
 
+/*
+ * One order already on its way: the demo workspace should show what a cash-on-delivery sale looks
+ * like, including the exact address the courier needs.
+ */
+const deliveries: Delivery[] = [
+  {
+    id: 'del_satchel',
+    transactionId: 'txn_active_satchel',
+    listingId: 'list_satchel',
+    buyerId: USER_AYESHA,
+    sellerId: USER_RAHIM,
+    amount: 1450,
+    currency: 'BDT',
+    status: 'Due',
+    recipientName: 'Ayesha Rahman',
+    phone: '01712345678',
+    addressLine1: 'Flat 5B, House 27, Road 11, Banani',
+    addressLine2: 'Block D',
+    city: 'Dhaka',
+    postcode: '1213',
+    landmark: 'Opposite Kemal Ataturk Avenue',
+    instructions: 'Call before arriving — the lift is often busy.',
+    createdAt: daysAgo(3),
+    isSeed: true,
+  },
+];
+
 const transactions: CircularTransaction[] = [
   {
     id: 'txn_active_satchel',
@@ -853,7 +885,8 @@ const transactions: CircularTransaction[] = [
     requesterId: USER_AYESHA,
     status: 'Active',
     startedAt: daysAgo(3),
-    handoverMethod: 'To be arranged — Chattogram or courier',
+    handoverMethod: 'Courier delivery',
+    delivery: deliveries[0],
     isSeed: true,
   },
   {
@@ -1113,6 +1146,7 @@ export function createSeedDatabase(): DemoDatabase {
     listings: structuredCloneSeed(listings),
     requests: structuredCloneSeed(requests),
     transactions: structuredCloneSeed(transactions),
+    deliveries: structuredCloneSeed(deliveries),
     activities: structuredCloneSeed(activities),
     notifications: structuredCloneSeed(notifications),
   };

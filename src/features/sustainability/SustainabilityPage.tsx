@@ -40,12 +40,19 @@ import {
   ActivityTimeline,
   SustainabilityMetricCard,
 } from '@/components/sustainability/SustainabilityMetricCard';
-import { ChartCard, ChartTooltip, CHART_COLORS, CHART_PALETTE } from '@/components/sustainability/ChartCard';
+import {
+  ChartCard,
+  ChartTooltip,
+  CHART_COLORS,
+  activityColor,
+} from '@/components/sustainability/ChartCard';
 import { Tabs } from '@/components/common/Tabs';
 import { useDemoMode } from '@/contexts/DemoModeContext';
 import { sustainabilityService, methodologyReferences } from '@/services/sustainability.service';
 import { SCORE_RULES, SCORE_LEVELS } from '@/services/demo/sustainability-engine';
 import { queryKeys } from '@/lib/query-keys';
+import { progressBetweenLevels } from '@/lib/score-progress';
+import { cumulativeSeries } from '@/lib/sustainability-series';
 import { formatDate, relativeTime } from '@/lib/utils';
 
 export default function SustainabilityPage() {
@@ -120,9 +127,15 @@ export default function SustainabilityPage() {
 
   const { score } = summary;
   const nextLevel = score.level.next;
-  const progressToNext = nextLevel
-    ? Math.min(100, Math.round((score.score / nextLevel.threshold) * 100))
-    : 100;
+  /*
+   * The bar is labelled "<current level> … <next level>", so it must measure the distance between
+   * those two thresholds. It used to be `score / nextLevel.threshold`, which is progress from zero:
+   * at 57 points with tiers Sprout (40) → Cultivator (90) it drew 63% instead of 34%, and every
+   * level below Guardian inflated the same way.
+   */
+  // The bar runs from this level's threshold to the next one — see src/lib/score-progress.ts.
+  // Measured from zero instead, 57 points drew 63% of a bar that should be 34% full.
+  const progressToNext = progressBetweenLevels(score.score, score.level, nextLevel);
 
   return (
     <div>
@@ -279,7 +292,7 @@ export default function SustainabilityPage() {
                       stroke="#fff"
                     >
                       {summary.distribution.map((entry, index) => (
-                        <Cell key={entry.type} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
+                        <Cell key={entry.type} fill={activityColor(entry.type, index)} />
                       ))}
                     </Pie>
                     <RechartsTooltip content={<ChartTooltip />} />
@@ -287,6 +300,14 @@ export default function SustainabilityPage() {
                       iconType="circle"
                       iconSize={8}
                       wrapperStyle={{ fontSize: 10, lineHeight: '1.5' }}
+                      /* With 9 reuses against 1 repair the small slices are invisible on the ring;
+                         the legend carries the counts so the breakdown is still readable. */
+                      formatter={(value: string) => {
+                        const total = summary.distribution.reduce((sum, row) => sum + row.value, 0);
+                        const row = summary.distribution.find((entry) => entry.type === value);
+                        const share = row && total ? Math.round((row.value / total) * 100) : 0;
+                        return `${value} · ${row?.value ?? 0} (${share}%)`;
+                      }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -363,17 +384,13 @@ export default function SustainabilityPage() {
 
           <ChartCard
             title="Progress over time"
-            description="Cumulative recorded activity across the last six months"
+            description="Circular actions, saved outfits and analyses, added up over six months"
             height={220}
-            footer="Derived directly from your activity dates."
+            footer="A running total: each point is that month’s activity plus every month before it."
           >
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart
-                data={summary.monthly.reduce<{ month: string; total: number }[]>((acc, entry, index) => {
-                  const previous = index === 0 ? 0 : acc[index - 1].total;
-                  acc.push({ month: entry.month, total: previous + entry.circular + entry.analyses });
-                  return acc;
-                }, [])}
+                data={cumulativeSeries(summary.monthly)}
                 margin={{ top: 6, right: 8, left: -20, bottom: 0 }}
               >
                 <defs>

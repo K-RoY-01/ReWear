@@ -46,6 +46,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 // jsdom does not implement matchMedia; several components query it on mount.

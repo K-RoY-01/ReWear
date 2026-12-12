@@ -136,10 +136,20 @@ export const authService = {
     return { user, session, demo: true };
   },
 
-  async signIn(input: { email: string; password: string }): Promise<AuthResult> {
+  async signIn(input: {
+    email: string;
+    password: string;
+    /** false = end this session when the browser closes; true = stay signed in. */
+    remember?: boolean;
+  }): Promise<AuthResult> {
+    const remember = input.remember !== false;
     if (!config.isDemo) {
-      const result = await apiClient.post<AuthResult>(endpoints.auth.login, input);
-      writeSession(result.session);
+      const result = await apiClient.post<AuthResult>(endpoints.auth.login, {
+        email: input.email,
+        password: input.password,
+        remember,
+      });
+      writeSession(result.session, remember);
       setAuthToken((result as AuthResult & { token?: string }).token ?? null);
       return { ...result, user: resolveAssetUrl(result.user), demo: false };
     }
@@ -156,7 +166,7 @@ export const authService = {
       mode: 'demo',
       startedAt: new Date().toISOString(),
     };
-    writeSession(session);
+    writeSession(session, remember);
     return { user, session, demo: true };
   },
 

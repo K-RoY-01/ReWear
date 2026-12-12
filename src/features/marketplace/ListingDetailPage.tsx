@@ -14,6 +14,8 @@ import {
   Package,
   Pencil,
   ShieldAlert,
+  ShieldCheck,
+  ShoppingBag,
   Star,
   Wrench,
 } from 'lucide-react';
@@ -25,7 +27,7 @@ import { Modal } from '@/components/common/Modal';
 import { ErrorState, PageLoader } from '@/components/common/States';
 import { SafeImage } from '@/components/common/SafeImage';
 import { Avatar } from '@/components/common/Avatar';
-import { Field, Select, Textarea } from '@/components/forms/Field';
+import { Field, Input, Select, Textarea } from '@/components/forms/Field';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDemoMode } from '@/contexts/DemoModeContext';
@@ -52,9 +54,9 @@ const ACTION_COPY: Record<
     hint: 'Explain why you would like this item. Donation requests are free — no payment is involved.',
   },
   Sale: {
-    label: 'Express Resale Interest',
-    heading: 'Express resale interest',
-    hint: 'Let the owner know you are interested in buying. ReWear does not process payments — you arrange the handover between you.',
+    label: 'Make an offer',
+    heading: 'Make an offer',
+    hint: 'Name your price. The owner can accept it, and you pay in cash on delivery once they do.',
   },
   Repair: {
     label: 'Request Repair Service',
@@ -98,7 +100,7 @@ export default function ListingDetailPage() {
     formState: { errors },
   } = useForm<RequestValues>({
     resolver: zodResolver(requestSchema),
-    defaultValues: { message: '', offeredItemId: '' },
+    defaultValues: { message: '', offeredItemId: '', offerPrice: '' },
   });
 
   const listing = listingQuery.data;
@@ -116,6 +118,10 @@ export default function ListingDetailPage() {
         message: values.message,
         offeredItemId: offered?.id,
         offeredItemName: offered?.name,
+        offerPrice:
+          typeof values.offerPrice === 'number' && values.offerPrice > 0
+            ? values.offerPrice
+            : undefined,
       });
     },
     onSuccess: () => {
@@ -146,7 +152,7 @@ export default function ListingDetailPage() {
   }
 
   const actionCopy = ACTION_COPY[listing.listingType];
-  const price = formatCurrency(listing.price, listing.currency ?? 'USD');
+  const price = formatCurrency(listing.price, listing.currency ?? 'BDT');
 
   return (
     <div>
@@ -327,9 +333,28 @@ export default function ListingDetailPage() {
                   </ButtonLink>
                 </div>
               ) : listing.status !== 'Active' ? (
-                <p className="rounded-xl bg-cream p-3 text-[0.8125rem] text-muted">
-                  This listing is {listing.status.toLowerCase()} and is not accepting new requests.
+                <p className="flex items-start gap-2 rounded-xl bg-cream p-3 text-[0.8125rem] text-muted">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />
+                  This listing is {listing.status.toLowerCase()}
+                  {listing.status === 'Pending'
+                    ? ' — it is reserved for a delivery order, and is not accepting new requests.'
+                    : ' and is not accepting new requests.'}
                 </p>
+              ) : listing.listingType === 'Sale' ? (
+                <>
+                  <Button
+                    fullWidth
+                    size="lg"
+                    onClick={() => navigate(`/app/checkout/${listing.id}`)}
+                  >
+                    <ShoppingBag className="h-4 w-4" aria-hidden />
+                    Buy now{price ? ` — ${price}` : ''}
+                  </Button>
+                  <Button variant="outline" fullWidth onClick={() => setRequestOpen(true)}>
+                    <MessageCircle className="h-4 w-4" aria-hidden />
+                    Make an offer instead
+                  </Button>
+                </>
               ) : (
                 <Button fullWidth size="lg" onClick={() => setRequestOpen(true)}>
                   <MessageCircle className="h-4 w-4" aria-hidden />
@@ -344,9 +369,11 @@ export default function ListingDetailPage() {
 
             <p className="mt-3 flex items-start gap-1.5 text-2xs leading-relaxed text-muted-light">
               <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
-              {isDemo
-                ? 'Demo marketplace: no payment, delivery or handover actually takes place.'
-                : 'ReWear does not process payments. Handover is arranged between members.'}
+              {listing.listingType === 'Sale'
+                ? 'Cash on delivery: you give a delivery address at checkout and pay the seller when the item arrives. ReWear takes no payment.'
+                : isDemo
+                  ? 'Demo marketplace: no payment, delivery or handover actually takes place.'
+                  : 'Exchanges, donations and repairs involve no payment. Handover is arranged between members.'}
             </p>
           </Card>
 
@@ -431,6 +458,24 @@ export default function ListingDetailPage() {
             />
           </Field>
 
+          {listing.listingType === 'Sale' && (
+            <Field
+              label="Your offer"
+              htmlFor="request-offer"
+              optionalLabel={price ? `optional · asking ${price}` : 'optional'}
+              hint="Leave it empty to accept the asking price. You pay only after the owner accepts."
+            >
+              <Input
+                id="request-offer"
+                type="number"
+                min={1}
+                step={1}
+                placeholder={listing.price ? String(listing.price) : 'e.g. 300'}
+                {...register('offerPrice')}
+              />
+            </Field>
+          )}
+
           {listing.listingType === 'Exchange' && (
             <Field
               label="Offer one of your items"
@@ -450,8 +495,9 @@ export default function ListingDetailPage() {
           )}
 
           <p className="rounded-lg bg-cream px-2.5 py-2 text-2xs leading-relaxed text-muted">
-            This sends a request only. No payment is taken and nothing is committed until both sides
-            agree.
+            {listing.listingType === 'Sale'
+              ? 'This sends an offer only. Nothing is charged and the listing stays open until the owner accepts.'
+              : 'This sends a request only. No payment is taken and nothing is committed until both sides agree.'}
           </p>
         </div>
       </Modal>

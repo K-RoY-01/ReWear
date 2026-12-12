@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   Check,
@@ -23,6 +23,7 @@ import { ErrorState } from '@/components/common/States';
 import { useToast } from '@/contexts/ToastContext';
 import { useDemoMode } from '@/contexts/DemoModeContext';
 import { clothingAnalysisService } from '@/services/clothing-analysis.service';
+import { wardrobeService } from '@/services/wardrobe.service';
 import { config } from '@/constants/config';
 import { saveDraft } from './draft';
 
@@ -52,6 +53,32 @@ export default function AnalyzerPage() {
   const [description, setDescription] = useState('');
   const [stage, setStage] = useState(0);
 
+  /*
+   * "Re-analyze" on a wardrobe item arrives here as ?item=<id>. The photo is already stored with the
+   * item, so it is loaded and pre-filled — asking someone to find the same photo on their disk again
+   * is the kind of friction that stops features being used. The upload control stays available, so
+   * the photo can still be replaced with a better shot.
+   */
+  const [params] = useSearchParams();
+  const reuseItemId = params.get('item') ?? '';
+  const reuseQuery = useQuery({
+    queryKey: ['wardrobe', 'analyzer-prefill', reuseItemId],
+    queryFn: () => wardrobeService.get(reuseItemId),
+    enabled: Boolean(reuseItemId) && !imageUrl,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const item = reuseQuery.data;
+    if (!item?.imageUrl || imageUrl) return;
+    setImageUrl(item.imageUrl);
+    setImageName(item.name);
+    if (!description && item.notes) setDescription(item.notes);
+    // Deliberately not depending on `description`: filling it once is enough, and a later edit by
+    // the user must not be overwritten.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reuseQuery.data, imageUrl]);
+
   const mutation = useMutation({
     mutationFn: async () => {
       if (!imageUrl) throw new Error('Add a photo before analysing.');
@@ -69,6 +96,7 @@ export default function AnalyzerPage() {
     },
     onSuccess: (response) => {
       saveDraft({
+        itemId: reuseItemId || undefined,
         imageUrl: imageUrl!,
         imageName,
         description: description.trim() || undefined,
@@ -185,6 +213,16 @@ export default function AnalyzerPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <Card className="p-4 sm:p-6">
+          {reuseItemId && (
+            <p className="mb-3 flex items-start gap-1.5 rounded-xl border border-forest-200 bg-forest-50 px-3 py-2 text-2xs leading-relaxed text-forest-800">
+              <Info className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+              {reuseQuery.isLoading
+                ? 'Loading the photo saved with this wardrobe item…'
+                : reuseQuery.isError
+                  ? 'That wardrobe item could not be loaded — choose a photo below.'
+                  : `Using the photo saved with ${reuseQuery.data?.name ?? 'this item'}. Replace it below if you have a clearer one.`}
+            </p>
+          )}
           <ImageUpload
             value={imageUrl}
             onChange={(url, fileName) => {

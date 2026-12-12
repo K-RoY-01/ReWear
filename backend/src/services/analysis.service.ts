@@ -87,14 +87,40 @@ function toApiAnalysis(
   } as ClothingAnalysis;
 }
 
+/** Path part of a URL, so "/uploads/x.jpg" and "http://localhost:5000/uploads/x.jpg" match. */
+function asPath(url: string): string {
+  try {
+    return new URL(url, 'http://rewear.invalid').pathname;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The image must be one this user actually owns — no arbitrary remote URLs (which would let anyone
+ * use the analysis endpoint as a proxy for someone else's image).
+ *
+ * Ownership can be established two ways: the photo was uploaded through the analyzer, or it is the
+ * photo already attached to one of the user's wardrobe items. The second case is what makes
+ * "Re-analyze" possible without re-uploading, and it covers seeded and previously imported items
+ * that have no separate upload record.
+ */
 export async function analyze(input: AnalyzeInput): Promise<ClothingAnalysisResponse> {
-  // The image must be one this user actually uploaded (no arbitrary remote URLs).
   const asset = await prisma.uploadAsset.findFirst({
     where: { userId: input.userId, url: input.imageUrl },
     select: { id: true, mimeType: true },
   });
+
   if (!asset) {
-    throw badRequest('Upload the photo through ReWear before analysing it.');
+    const wanted = asPath(input.imageUrl);
+    const owned = await prisma.clothingItem.findMany({
+      where: { userId: input.userId },
+      select: { imageUrl: true },
+    });
+    const fromWardrobe = owned.some((item) => item.imageUrl && asPath(item.imageUrl) === wanted);
+    if (!fromWardrobe) {
+      throw badRequest('Upload the photo through ReWear before analysing it.');
+    }
   }
 
   if (config.ai.enabled) {

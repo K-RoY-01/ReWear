@@ -17,7 +17,8 @@ import {
   listingTypeMap,
 } from '../utils/enums';
 import { serializeListing } from '../utils/serializers';
-import type { ListingType, MarketplaceFilters, MarketplaceListing } from '../types/api';
+import * as deliveryService from './delivery.service';
+import type { Delivery, DeliveryAddress, ListingType, MarketplaceFilters, MarketplaceListing } from '../types/api';
 
 export interface ListingQuery extends MarketplaceFilters {
   page?: number;
@@ -228,6 +229,83 @@ export async function create(userId: string, input: ListingInput): Promise<Marke
   return serializeListing(row);
 }
 
+/**
+ * Instant buy.
+ *
+ * A sale is the one listing type where the buyer does not need the owner's permission, so tapping
+ * "Buy now" opens the transaction itself: the listing is reserved, competing requests are closed,
+ * and the cash-on-delivery order is created from the address the buyer typed. The garment is not
+ * marked sold here — that still waits for the delivery, exactly like every other transaction.
+ */
+export async function purchase(
+  userId: string,
+  listingId: string,
+  address: DeliveryAddress,
+): Promise<{ transactionId: string; delivery: Delivery }> {
+  const listing = await prisma.marketplaceListing.findUnique({
+    where: { id: listingId },
+    select: { id: true, ownerId: true, listingType: true, status: true, price: true, title: true },
+  });
+  if (!listing) throw notFound('That listing no longer exists.');
+  if (listing.ownerId === userId) throw badRequest('You cannot buy your own listing.');
+  if (listing.listingType !== 'RESALE') {
+    throw badRequest('Only sale listings can be bought directly — send a request instead.');
+  }
+  if (listing.status !== 'ACTIVE') {
+    throw conflict('This listing is no longer available.');
+  }
+  if (!listing.price || Number(listing.price) <= 0) {
+    throw badRequest('This listing has no price to pay.');
+  }
+
+  const transaction = await prisma.$transaction(async (tx) => {
+    const created = await tx.circularTransaction.create({
+      data: {
+        listingId: listing.id,
+        ownerId: listing.ownerId,
+        participantId: userId,
+        transactionType: 'RESALE_INTEREST',
+        status: 'ACTIVE',
+      },
+      select: { id: true },
+    });
+
+    // Reserved while the buyer pays: nobody else can buy it or be accepted for it.
+    await tx.marketplaceListing.update({
+      where: { id: listing.id },
+      data: { status: 'PENDING' },
+    });
+
+    // Requests that were still pending can no longer be accepted, so they are closed rather than
+    // left looking actionable in someone's inbox.
+    await tx.marketplaceRequest.updateMany({
+      where: { listingId: listing.id, status: 'PENDING' },
+      data: { status: 'REJECTED', respondedAt: new Date() },
+    });
+
+    return created;
+  });
+
+  try {
+    // The address is validated before anything is created, so a bad form never reserves a listing.
+    const delivery = await deliveryService.create(userId, transaction.id, address);
+    return { transactionId: transaction.id, delivery };
+  } catch (error) {
+    // Nothing was ordered, so the reservation is undone rather than left holding the listing hostage.
+    await prisma.$transaction(async (tx) => {
+      await tx.circularTransaction.update({
+        where: { id: transaction.id },
+        data: { status: 'CANCELLED' },
+      });
+      await tx.marketplaceListing.update({
+        where: { id: listing.id },
+        data: { status: 'ACTIVE' },
+      });
+    });
+    throw error;
+  }
+}
+
 export async function update(userId: string, id: string, patch: Partial<ListingInput>) {
   const listing = await prisma.marketplaceListing.findUnique({
     where: { id },
@@ -257,6 +335,24 @@ export async function update(userId: string, id: string, patch: Partial<ListingI
   if (patch.images !== undefined) {
     await assertImagesOwned(userId, patch.images);
     data.imageUrls = patch.images;
+  }
+
+  if (patch.wardrobeItemId !== undefined) {
+    if (patch.wardrobeItemId === null) {
+      data.clothingItem = { disconnect: true };
+    } else {
+      const item = await prisma.clothingItem.findFirst({
+        where: { id: patch.wardrobeItemId, userId },
+        select: { id: true },
+      });
+      if (!item) throw badRequest('That wardrobe item is not yours.');
+      data.clothingItem = { connect: { id: item.id } };
+      // A linked, active listing means the item is on the marketplace.
+      await prisma.clothingItem.update({
+        where: { id: item.id },
+        data: { lifecycleStatus: 'LISTED' },
+      });
+    }
   }
 
   if (patch.price !== undefined) {

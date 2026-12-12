@@ -165,6 +165,14 @@ enum TransactionStatus {
   CANCELLED
 }
 
+// Cash on delivery. DUE = the order is on its way and the buyer pays the courier on arrival.
+// DELIVERED = the cash was collected and the item handed over. CANCELLED = the order was called off.
+enum DeliveryStatus {
+  DUE
+  DELIVERED
+  CANCELLED
+}
+
 enum ActivityType {
   CLOTHING_REUSED
   CLOTHING_REPAIRED
@@ -253,6 +261,8 @@ model User {
   listings            MarketplaceListing[]   @relation("ListingOwner")
   requestsSent        MarketplaceRequest[]   @relation("RequestRequester")
   requestsReceived    MarketplaceRequest[]   @relation("RequestOwner")
+  deliveriesPlaced    Delivery[]             @relation("DeliveryBuyer")
+  deliveriesReceived  Delivery[]             @relation("DeliverySeller")
   transactionsOwned   CircularTransaction[]  @relation("TransactionOwner")
   transactionsJoined  CircularTransaction[]  @relation("TransactionParticipant")
   donationRecords     DonationRecord[]
@@ -488,6 +498,8 @@ model MarketplaceRequest {
   message        String?
   offeredItemId  String?
   offeredItemName String?
+  // What the buyer offered for a resale listing. Empty means the asking price applies.
+  offerPrice     Decimal?      @db.Decimal(10, 2)
   status         RequestStatus @default(PENDING)
   respondedAt    DateTime?
   isSeed         Boolean       @default(false)
@@ -525,10 +537,53 @@ model CircularTransaction {
   owner       User                @relation("TransactionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   participant User                @relation("TransactionParticipant", fields: [participantId], references: [id], onDelete: Cascade)
   donation    DonationRecord?
+  delivery    Delivery?
   activities  SustainabilityActivity[]
 
   @@index([ownerId, status])
   @@index([participantId, status])
+  @@index([listingId])
+}
+
+// How a bought garment physically reaches the buyer.
+//
+// ReWear takes no payment: money changes hands as cash when the courier arrives, so what the system
+// has to store is the delivery itself — the exact address, the amount to collect, and whether that
+// collection actually happened. The amount is kept on the order rather than on the listing because
+// an offer can change it.
+model Delivery {
+  id            String         @id @default(cuid())
+  transactionId String         @unique
+  listingId     String
+  buyerId       String
+  sellerId      String
+  // Cash to collect on arrival.
+  amount        Decimal        @db.Decimal(10, 2)
+  currency      String         @default("BDT")
+  status        DeliveryStatus @default(DUE)
+
+  // Where it goes. Free text on purpose: "exact address" in Dhaka is a landmark and a flat number,
+  // not a postcode lookup that would reject a perfectly deliverable address.
+  recipientName String
+  phone         String
+  addressLine1  String
+  addressLine2  String?
+  city          String
+  postcode      String?
+  landmark      String?
+  instructions  String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deliveredAt DateTime?
+  cancelledAt DateTime?
+
+  transaction CircularTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  buyer       User                @relation("DeliveryBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller      User                @relation("DeliverySeller", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
   @@index([listingId])
 }
 

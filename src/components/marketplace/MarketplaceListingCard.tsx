@@ -26,7 +26,7 @@ export function MarketplaceListingCard({
   onQuickAction,
   quickActionLabel,
 }: MarketplaceListingCardProps) {
-  const price = formatCurrency(listing.price, listing.currency ?? 'USD');
+  const price = formatCurrency(listing.price, listing.currency ?? 'BDT');
 
   return (
     <article
@@ -156,7 +156,7 @@ export function MarketplaceListingRow({
           <ListingTypeBadge type={listing.listingType} />
           <StatusBadge status={listing.status} />
           {listing.price != null && (
-            <Badge tone="neutral">{formatCurrency(listing.price, listing.currency ?? 'USD')}</Badge>
+            <Badge tone="neutral">{formatCurrency(listing.price, listing.currency ?? 'BDT')}</Badge>
           )}
         </div>
       </div>

@@ -21,15 +21,30 @@ function isValid(db: unknown): db is DemoDatabase {
     candidate.version === DEMO_DB_VERSION &&
     Array.isArray(candidate.wardrobe) &&
     Array.isArray(candidate.listings) &&
-    Array.isArray(candidate.users)
+    Array.isArray(candidate.users) &&
+    // Added with cash-on-delivery orders; a stored copy without it is treated as stale.
+    Array.isArray(candidate.deliveries)
   );
+}
+
+/*
+ * Listings were persisted with a hardcoded 'USD' while the form, the seed and the Postgres column
+ * all use taka: a price typed as 300 came back as "$300" here and "BDT 300" from the API. Currency
+ * is not a user choice in ReWear, so legacy rows are simply relabelled on load.
+ */
+function normalizeCurrency(db: DemoDatabase): DemoDatabase {
+  for (const listing of db.listings) {
+    if (listing.currency !== 'BDT') listing.currency = 'BDT';
+  }
+  return db;
 }
 
 export function getDb(): DemoDatabase {
   if (cache) return cache;
   const stored = storage.read<DemoDatabase | null>(config.demo.storageKey, null);
   if (isValid(stored)) {
-    cache = stored;
+    cache = normalizeCurrency(stored);
+    storage.write(config.demo.storageKey, cache);
   } else {
     cache = createSeedDatabase();
     storage.write(config.demo.storageKey, cache);

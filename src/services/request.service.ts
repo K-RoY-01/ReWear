@@ -91,6 +91,8 @@ export const requestService = {
     message: string;
     offeredItemId?: string;
     offeredItemName?: string;
+    /** A buyer's offer on a sale. Empty means the asking price stands. */
+    offerPrice?: number;
   }): Promise<MarketplaceRequest> {
     if (!config.isDemo) {
       return resolveAssetUrl(
@@ -98,8 +100,18 @@ export const requestService = {
           listingId: input.listing.id,
           message: input.message,
           offeredItemId: input.offeredItemId,
+          offerPrice: input.offerPrice,
         }),
       );
+    }
+
+    if (input.offerPrice !== undefined) {
+      if (input.listing.listingType !== 'Sale') {
+        throw new RequestError('Only sale listings can take a price offer.');
+      }
+      if (!(input.offerPrice > 0)) {
+        throw new RequestError('Enter an offer above zero, or leave it empty to accept the asking price.');
+      }
     }
 
     const me = currentUserId();
@@ -139,6 +151,7 @@ export const requestService = {
         offeredItemName: input.offeredItemName ?? null,
         createdAt: nowIso(),
         status: 'Pending',
+        offerPrice: input.offerPrice ?? null,
       };
       db.requests.unshift(request);
       db.notifications.unshift({

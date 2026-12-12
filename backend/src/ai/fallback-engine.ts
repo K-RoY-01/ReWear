@@ -179,12 +179,51 @@ export interface FallbackOutfitInput {
   style: string;
   wardrobe: FallbackWardrobeItem[];
   useUnderusedItems: boolean;
+  /** Garments the user selected by hand; each outfit is built around one of them. */
+  mustIncludeIds?: string[];
 }
 
 /** Deterministic, clearly-labelled combination builder for offline demos. */
 export function runFallbackOutfits(input: FallbackOutfitInput): AiOutfit[] {
   const { wardrobe } = input;
   if (wardrobe.length < 2) return [];
+
+  /*
+   * When the user picked garments by hand, the fallback builds around them: one outfit per chosen
+   * item, filling the remaining slots from the rest of the wardrobe. Previously the pool was taken in
+   * wardrobe order, so a selection could be skipped entirely.
+   */
+  const anchors = (input.mustIncludeIds ?? [])
+    .map((id) => wardrobe.find((item) => item.id === id))
+    .filter((item): item is FallbackWardrobeItem => Boolean(item));
+
+  if (anchors.length > 0) {
+    const fillers = wardrobe.filter((item) => !anchors.some((anchor) => anchor.id === item.id));
+    const pickFillers = (anchor: FallbackWardrobeItem, offset: number) => {
+      const complementary = fillers.filter(
+        (item) =>
+          (['Trousers', 'Shoes', 'Bags', 'Accessories', 'Dresses'].includes(item.category) &&
+            !['Trousers', 'Dresses'].includes(anchor.category)) ||
+          (['Tops', 'Shirts', 'Jackets'].includes(item.category) &&
+            ['Trousers', 'Dresses'].includes(anchor.category)),
+      );
+      const pool = complementary.length >= 1 ? complementary : fillers;
+      return [anchor, ...pool.slice(offset, offset + 2)];
+    };
+
+    return anchors.slice(0, 3).map((anchor, index) => ({
+      name: `With your ${anchor.name}`,
+      itemIds: pickFillers(anchor, index).map((item) => item.id),
+      occasion: input.occasion as AiOutfit['occasion'],
+      style: (input.style === 'Smart Casual' ? 'Smart Casual' : input.style) as AiOutfit['style'],
+      description: `A ${input.style.toLowerCase()} look built around the ${anchor.name} you selected.`,
+      stylingTips: [
+        'Let the selected piece lead — keep the supporting colours quiet.',
+        'Adjust formality with shoes rather than adding more layers.',
+      ],
+      reason: 'Your chosen item is included, so nothing here asks you to buy something new.',
+    }));
+  }
 
   const leastWorn = [...wardrobe].sort((a, b) => a.wearCount - b.wearCount);
   const tops = wardrobe.filter((item) =>

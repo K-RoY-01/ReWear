@@ -25,6 +25,7 @@ import type {
   ClothingItem,
   LifeCycleAction,
   MarketplaceListing,
+  Delivery,
   MarketplaceRequest,
   Outfit,
   SustainabilityActivity,
@@ -41,6 +42,7 @@ import {
   lifeCycleStatusMap,
   listingStatusMap,
   listingTypeMap,
+  deliveryStatusMap,
   notificationTypeMap,
   occasionMap,
   patternMap,
@@ -226,6 +228,7 @@ export function serializeRequest(row: RequestWithRelations): MarketplaceRequest 
     message: row.message ?? undefined,
     offeredItemId: row.offeredItemId,
     offeredItemName: row.offeredItemName,
+    offerPrice: row.offerPrice === null || row.offerPrice === undefined ? null : Number(row.offerPrice),
     createdAt: row.createdAt.toISOString(),
     respondedAt: iso(row.respondedAt),
     status: requestStatusMap.toApi(row.status),
@@ -249,6 +252,7 @@ export function serializeTransaction(
     listing?: { title: string; imageUrls: string[] } | null;
     owner?: { name: string } | null;
     participant?: { name: string } | null;
+    delivery?: DeliveryWithRelations | null;
   },
 ): CircularTransaction {
   return {
@@ -266,7 +270,58 @@ export function serializeTransaction(
     startedAt: row.createdAt.toISOString(),
     completedAt: iso(row.completedAt),
     handoverMethod: row.handoverMethod ?? undefined,
+    delivery: row.delivery ? serializeDelivery(row.delivery) : null,
     isSeed: row.isSeed || undefined,
+  };
+}
+
+export type DeliveryWithRelations = {
+  id: string;
+  transactionId: string;
+  listingId: string;
+  buyerId: string;
+  sellerId: string;
+  amount: unknown;
+  currency: string;
+  status: Parameters<typeof deliveryStatusMap.toApi>[0];
+  recipientName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  city: string;
+  postcode: string | null;
+  landmark: string | null;
+  instructions: string | null;
+  createdAt: Date;
+  deliveredAt: Date | null;
+  cancelledAt: Date | null;
+  buyer?: { name: string } | null;
+  seller?: { name: string } | null;
+};
+
+export function serializeDelivery(row: DeliveryWithRelations): Delivery {
+  return {
+    id: row.id,
+    transactionId: row.transactionId,
+    listingId: row.listingId,
+    buyerId: row.buyerId,
+    buyerName: row.buyer?.name,
+    sellerId: row.sellerId,
+    sellerName: row.seller?.name,
+    amount: Number(row.amount),
+    currency: row.currency,
+    status: deliveryStatusMap.toApi(row.status),
+    recipientName: row.recipientName,
+    phone: row.phone,
+    addressLine1: row.addressLine1,
+    addressLine2: row.addressLine2 ?? undefined,
+    city: row.city,
+    postcode: row.postcode ?? undefined,
+    landmark: row.landmark ?? undefined,
+    instructions: row.instructions ?? undefined,
+    createdAt: row.createdAt.toISOString(),
+    deliveredAt: iso(row.deliveredAt),
+    cancelledAt: iso(row.cancelledAt),
   };
 }
 
