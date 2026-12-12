@@ -6,8 +6,9 @@
  * it completed. Completing one records the matching sustainability activity.
  */
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type { ActivityType, CircularTransaction, MarketplaceRequest } from '@/types';
@@ -46,7 +47,11 @@ function transactionForRequest(request: MarketplaceRequest): CircularTransaction
 
 export const transactionService = {
   async list(): Promise<CircularTransaction[]> {
-    if (!config.isDemo) return apiClient.get<CircularTransaction[]>('/api/transactions');
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.get<CircularTransaction[]>(endpoints.transactions.list),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const me = currentUserId();
@@ -63,7 +68,13 @@ export const transactionService = {
   },
 
   async complete(id: string): Promise<CircularTransaction> {
-    if (!config.isDemo) return apiClient.patch<CircularTransaction>(`/api/transactions/${id}`, { status: 'Completed' });
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<CircularTransaction>(endpoints.transactions.status(id), {
+          status: 'Completed',
+        }),
+      );
+    }
     await latency();
     const txn = writeDb((db) => {
       const record = db.transactions.find((entry) => entry.id === id);
@@ -113,7 +124,13 @@ export const transactionService = {
   },
 
   async cancel(id: string): Promise<CircularTransaction> {
-    if (!config.isDemo) return apiClient.patch<CircularTransaction>(`/api/transactions/${id}`, { status: 'Cancelled' });
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<CircularTransaction>(endpoints.transactions.status(id), {
+          status: 'Cancelled',
+        }),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const record = db.transactions.find((entry) => entry.id === id);

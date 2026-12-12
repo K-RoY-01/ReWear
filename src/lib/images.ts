@@ -1,19 +1,27 @@
 /**
  * Image handling.
  *
- * - Validates file type/size before anything else happens.
- * - Uploads to Cloudinary when a cloud name + unsigned preset are configured.
- * - Otherwise falls back to a compressed local data URL so demo mode can
- *   preview and persist images without any backend at all.
+ * Order of preference:
+ *  1. API mode — POST the file to the backend, which stores it in Cloudinary
+ *     (or on disk when Cloudinary is not configured) and returns a URL the
+ *     server has recorded against this user. Only such URLs are accepted by the
+ *     wardrobe/listing endpoints, so client-side uploads cannot be spoofed.
+ *  2. Cloudinary direct upload — only for demo mode with a public unsigned
+ *     preset configured.
+ *  3. Local data URL — demo mode without any backend, so the flow still works.
  */
 import { config } from '@/constants/config';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
+import { endpoints } from '@/services/http/endpoints';
 
 export interface UploadResult {
   url: string;
-  provider: 'cloudinary' | 'local';
+  provider: 'backend' | 'cloudinary' | 'local';
   /** True when the image lives only in this browser (demo mode). */
   localOnly: boolean;
 }
+
+export type UploadPurpose = 'wardrobe' | 'listing' | 'avatar' | 'analysis';
 
 export class ImageValidationError extends Error {}
 
@@ -61,10 +69,25 @@ async function compressToDataUrl(file: File, maxEdge = 1100, quality = 0.82): Pr
   }
 }
 
-export async function uploadImage(file: File): Promise<UploadResult> {
+export async function uploadImage(
+  file: File,
+  purpose: UploadPurpose = 'wardrobe',
+): Promise<UploadResult> {
   const error = validateImageFile(file);
   if (error) throw new ImageValidationError(error);
 
+  // 1. Backend-managed upload (API mode).
+  if (!config.isDemo) {
+    const body = new FormData();
+    body.append('image', file);
+    const stored = await apiClient.upload<{ url: string }>(
+      `${endpoints.uploads.image}?purpose=${purpose}`,
+      body,
+    );
+    return { url: resolveAssetUrl(stored.url), provider: 'backend', localOnly: false };
+  }
+
+  // 2. Direct Cloudinary upload (demo mode with an unsigned preset).
   if (config.cloudinary.enabled) {
     const form = new FormData();
     form.append('file', file);

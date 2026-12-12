@@ -1,12 +1,13 @@
 import { config } from '@/constants/config';
 import { apiClient } from '@/lib/api-client';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type { AppNotification } from '@/types';
 
 export const notificationService = {
   async list(): Promise<AppNotification[]> {
-    if (!config.isDemo) return apiClient.get<AppNotification[]>('/api/notifications');
+    if (!config.isDemo) return apiClient.get<AppNotification[]>(endpoints.notifications.list);
     await latency();
     return writeDb((db) =>
       db.notifications
@@ -17,7 +18,7 @@ export const notificationService = {
 
   async markRead(id: string): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.patch(`/api/notifications/${id}`, { read: true });
+      await apiClient.patch(endpoints.notifications.read(id), { read: true });
       return;
     }
     writeDb((db) => {
@@ -31,7 +32,7 @@ export const notificationService = {
 
   async markAllRead(): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.patch('/api/notifications/read-all');
+      await apiClient.patch(endpoints.notifications.readAll);
       return;
     }
     writeDb((db) => {
@@ -46,7 +47,7 @@ export const notificationService = {
 
   async remove(id: string): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.delete(`/api/notifications/${id}`);
+      await apiClient.delete(endpoints.notifications.remove(id));
       return;
     }
     writeDb((db) => {

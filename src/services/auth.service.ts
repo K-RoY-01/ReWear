@@ -1,8 +1,9 @@
 import { config, DEMO_ACCOUNT } from '@/constants/config';
-import { apiClient, setAuthToken } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl, setAuthToken } from '@/lib/api-client';
 import { uid } from '@/lib/utils';
 import { provisionWorkspace } from '@/services/demo/provision';
 import { latency, writeDb } from '@/services/demo/db';
+import { endpoints } from '@/services/http/endpoints';
 import { readSession, writeSession } from '@/services/session';
 import type { AuthSession, User } from '@/types';
 
@@ -43,27 +44,31 @@ export const authService = {
   },
 
   async getCurrentUser(): Promise<User | null> {
+    if (!config.isDemo) {
+      /**
+       * In API mode the session lives in an httpOnly cookie, so the browser —
+       * not localStorage — is the source of truth. Ask the server who we are;
+       * this is what restores a session after a refresh.
+       */
+      try {
+        const user = await apiClient.get<User & { session?: AuthSession }>(endpoints.auth.me);
+        return resolveAssetUrl(user);
+      } catch {
+        return null;
+      }
+    }
+
     const session = readSession();
     if (!session) return null;
-
-    if (config.isDemo) {
-      const user = writeDb((db) => db.users.find((u) => u.id === session.userId) ?? null);
-      return user;
-    }
-
-    try {
-      return await apiClient.get<User>('/api/auth/me');
-    } catch {
-      return null;
-    }
+    return writeDb((db) => db.users.find((u) => u.id === session.userId) ?? null);
   },
 
   async signUp(input: { name: string; email: string; password: string }): Promise<AuthResult> {
     if (!config.isDemo) {
-      const result = await apiClient.post<AuthResult>('/api/auth/register', input);
+      const result = await apiClient.post<AuthResult>(endpoints.auth.register, input);
       writeSession(result.session);
       setAuthToken((result as AuthResult & { token?: string }).token ?? null);
-      return { ...result, demo: false };
+      return { ...result, user: resolveAssetUrl(result.user), demo: false };
     }
 
     await latency();
@@ -109,10 +114,10 @@ export const authService = {
 
   async signIn(input: { email: string; password: string }): Promise<AuthResult> {
     if (!config.isDemo) {
-      const result = await apiClient.post<AuthResult>('/api/auth/login', input);
+      const result = await apiClient.post<AuthResult>(endpoints.auth.login, input);
       writeSession(result.session);
       setAuthToken((result as AuthResult & { token?: string }).token ?? null);
-      return { ...result, demo: false };
+      return { ...result, user: resolveAssetUrl(result.user), demo: false };
     }
 
     await latency();
@@ -134,9 +139,15 @@ export const authService = {
   /** One-click demo access. Explicit in code and in the UI about what it is. */
   async signInAsDemo(): Promise<AuthResult> {
     if (!config.isDemo) {
-      const result = await apiClient.post<AuthResult>('/api/auth/demo');
+      // There is no public "demo sign-in" endpoint on a real backend: enter the
+      // seeded development account's credentials instead of faking a session.
+      const result = await apiClient.post<AuthResult>(endpoints.auth.login, {
+        email: DEMO_ACCOUNT.email,
+        password: DEMO_ACCOUNT.password,
+      });
       writeSession(result.session);
-      return { ...result, demo: true };
+      setAuthToken((result as AuthResult & { token?: string }).token ?? null);
+      return { ...result, user: resolveAssetUrl(result.user), demo: false };
     }
 
     await latency();
@@ -155,7 +166,7 @@ export const authService = {
   async signOut(): Promise<void> {
     if (!config.isDemo) {
       try {
-        await apiClient.post('/api/auth/logout');
+        await apiClient.post(endpoints.auth.logout);
       } catch {
         /* sign-out locally regardless */
       }

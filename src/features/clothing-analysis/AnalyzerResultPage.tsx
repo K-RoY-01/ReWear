@@ -55,6 +55,32 @@ const SEVERITY_TONE = {
   notable: 'danger',
 } as const;
 
+/**
+ * A readable default name for the wardrobe entry.
+ *
+ * The analysis may confess that it could not read the photo ("Unclear from
+ * image"), which is honest but makes a terrible product name. Only confident
+ * attributes are used, and the user can always overwrite the field.
+ */
+const SINGULAR: Record<string, string> = {
+  Tops: 'top',
+  Shirts: 'shirt',
+  Trousers: 'pair of trousers',
+  Dresses: 'dress',
+  Jackets: 'jacket',
+  Shoes: 'pair of shoes',
+  Bags: 'bag',
+  Accessories: 'accessory',
+  Others: 'clothing item',
+};
+
+function defaultItemName(analysis: { color?: string; category?: string }): string {
+  const confidentColor = analysis.color && !/unclear|unknown/i.test(analysis.color) ? analysis.color : '';
+  const category = SINGULAR[analysis.category ?? 'Others'] ?? 'clothing item';
+  const name = `${confidentColor} ${category}`.trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 export default function AnalyzerResultPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -70,7 +96,7 @@ export default function AnalyzerResultPage() {
     const stored = readDraft();
     setDraft(stored);
     if (stored) {
-      setItemName(`${stored.analysis.color} ${stored.analysis.category.replace(/s$/, '')}`.trim());
+      setItemName(defaultItemName(stored.analysis));
     }
   }, []);
 
@@ -110,7 +136,7 @@ export default function AnalyzerResultPage() {
         ...values,
       };
       const item = await wardrobeService.create({
-        name: itemName.trim() || `${edited.color} ${edited.category}`,
+        name: itemName.trim() || defaultItemName(edited),
         category: edited.category,
         color: edited.color,
         colorFamily: edited.colorFamily,

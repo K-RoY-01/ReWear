@@ -9,7 +9,12 @@ import { useToast } from '@/contexts/ToastContext';
 
 export interface ImageUploadProps {
   value?: string | null;
-  onChange: (url: string | null) => void;
+  /**
+   * `fileName` is the original file name. It is only a hint (some screens pass
+   * it to the analyzer so the offline engine has something to reason about) and
+   * callers may ignore it.
+   */
+  onChange: (url: string | null, fileName?: string) => void;
   /** Visual size of the dropzone. `lg` is used by the analyzer. */
   size?: 'md' | 'lg';
   label?: string;
@@ -58,7 +63,7 @@ export function ImageUpload({
       setUploading(true);
       try {
         const result = await uploadImage(file);
-        onChange(result.url);
+        onChange(result.url, file.name);
       } catch (error) {
         const message =
           error instanceof ImageValidationError

@@ -1,18 +1,21 @@
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type { NotificationPreferences, User, UserPreferences } from '@/types';
 
 export const userService = {
   async getProfile(): Promise<User | null> {
-    if (!config.isDemo) return apiClient.get<User>('/api/users/me');
+    if (!config.isDemo) return resolveAssetUrl(await apiClient.get<User>(endpoints.users.me));
     await latency();
     return writeDb((db) => db.users.find((user) => user.id === currentUserId()) ?? null);
   },
 
   async updateProfile(patch: Partial<Pick<User, 'name' | 'email' | 'location' | 'bio' | 'avatarUrl'>>): Promise<User> {
-    if (!config.isDemo) return apiClient.patch<User>('/api/users/me', patch);
+    if (!config.isDemo) {
+      return resolveAssetUrl(await apiClient.patch<User>(endpoints.users.me, patch));
+    }
     await latency();
     return writeDb((db) => {
       const user = db.users.find((entry) => entry.id === currentUserId());
@@ -23,7 +26,10 @@ export const userService = {
   },
 
   async updatePreferences(patch: Partial<UserPreferences>): Promise<UserPreferences> {
-    if (!config.isDemo) return apiClient.patch<UserPreferences>('/api/users/me/preferences', patch);
+    if (!config.isDemo) {
+      const user = await apiClient.patch<User>(endpoints.users.preferences, patch);
+      return user.preferences;
+    }
     await latency();
     return writeDb((db) => {
       const user = db.users.find((entry) => entry.id === currentUserId());
@@ -37,7 +43,7 @@ export const userService = {
     patch: Partial<NotificationPreferences>,
   ): Promise<NotificationPreferences> {
     if (!config.isDemo) {
-      return apiClient.patch<NotificationPreferences>('/api/users/me/notifications', patch);
+      return apiClient.patch<NotificationPreferences>(endpoints.users.notifications, patch);
     }
     await latency();
     return writeDb((db) => {
@@ -49,7 +55,7 @@ export const userService = {
   },
 
   async changePassword(): Promise<{ ok: true }> {
-    if (!config.isDemo) return apiClient.post('/api/auth/change-password', {});
+    if (!config.isDemo) return apiClient.post(endpoints.auth.changePassword, {});
     await latency();
     // Demo mode has no credential store — nothing is persisted or verified.
     return { ok: true };

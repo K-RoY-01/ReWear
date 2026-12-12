@@ -1,0 +1,644 @@
+// ReWear — Prisma schema
+// PostgreSQL, normalised. Enums mirror the frontend's domain contract
+// (src/types/index.ts) so the API can return the UI's shapes directly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================================================
+// Enums
+// ==========================================================================
+
+enum ClothingCategory {
+  Tops
+  Shirts
+  Trousers
+  Dresses
+  Jackets
+  Shoes
+  Bags
+  Accessories
+  Others
+}
+
+enum Condition {
+  NEW_WITH_TAGS
+  EXCELLENT
+  GOOD
+  FAIR
+  WORN
+}
+
+enum ColorFamily {
+  Neutral
+  White
+  Black
+  Blue
+  Green
+  Brown
+  Red
+  Pink
+  Yellow
+  Purple
+  Grey
+  Multicolour
+}
+
+enum Pattern {
+  Solid
+  Striped
+  Checked
+  Floral
+  Graphic
+  Textured
+  Print
+  Denim
+}
+
+enum StyleTag {
+  Minimal
+  Classic
+  Streetwear
+  SmartCasual
+  Traditional
+  Elegant
+  Sporty
+  Boho
+}
+
+enum LifeCycleAction {
+  REUSE
+  REPAIR
+  DONATE
+  EXCHANGE
+  RESELL
+  UPCYCLE
+  RECYCLE
+  NEEDS_REVIEW
+}
+
+enum LifeCycleStatus {
+  IN_WARDROBE
+  NEEDS_REPAIR
+  LISTED
+  DONATED
+  EXCHANGED
+  RESOLD
+  RECYCLED
+}
+
+enum Occasion {
+  Casual
+  Office
+  University
+  Party
+  Formal
+  Travel
+  Exercise
+  Other
+}
+
+enum StylePreference {
+  Minimal
+  Classic
+  Streetwear
+  SmartCasual
+  Traditional
+  Elegant
+  Sporty
+}
+
+enum WeatherPreference {
+  Hot
+  Cold
+  Rainy
+  Mild
+  NotSpecified
+}
+
+enum ColorPreference {
+  Neutral
+  Bright
+  Dark
+  Pastel
+  NoPreference
+}
+
+enum ListingType {
+  EXCHANGE
+  DONATION
+  RESALE
+  REPAIR_UPCYCLING
+}
+
+enum ListingStatus {
+  ACTIVE
+  PENDING
+  COMPLETED
+  INACTIVE
+}
+
+enum RequestType {
+  EXCHANGE
+  DONATION
+  RESALE_INTEREST
+  REPAIR_SERVICE
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum TransactionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ActivityType {
+  CLOTHING_REUSED
+  CLOTHING_REPAIRED
+  CLOTHING_DONATED
+  EXCHANGE_COMPLETED
+  RESALE_COMPLETED
+  CLOTHING_UPCYCLED
+  CLOTHING_RECYCLED
+  OUTFIT_SAVED
+  CLOTHING_ANALYSED
+}
+
+enum ActivityStatus {
+  COMPLETED
+  LOGGED
+}
+
+enum DonationStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum RepairStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum AnalysisSource {
+  OPENAI
+  DEMO_FALLBACK
+}
+
+enum NotificationType {
+  REQUEST_RECEIVED
+  REQUEST_STATUS
+  LISTING
+  ANALYSIS
+  OUTFIT
+  SUSTAINABILITY
+  SYSTEM
+}
+
+// ==========================================================================
+// Identity
+// ==========================================================================
+
+model User {
+  id                String   @id @default(cuid())
+  name              String
+  email             String   @unique
+  passwordHash      String
+  avatarUrl         String?
+  avatarPublicId    String?
+  location          String   @default("")
+  bio               String?
+  // Structured preferences (fashion / sustainability interests, climate…)
+  fashionInterests       String[] @default([])
+  preferredCategories    ClothingCategory[] @default([])
+  preferredStyles        StylePreference[]  @default([])
+  sustainabilityInterests String[] @default([])
+  climate                String   @default("Not specified")
+  onboardingComplete     Boolean  @default(false)
+  notifyRequests         Boolean  @default(true)
+  notifyListings         Boolean  @default(true)
+  notifySustainability   Boolean  @default(true)
+  notifyProductUpdates   Boolean  @default(false)
+  notifyEmailDigest      Boolean  @default(false)
+  // Seeded development accounts are marked so the UI can label them.
+  isSeedAccount     Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  clothingItems       ClothingItem[]
+  clothingAnalyses    ClothingAnalysis[]
+  wearEvents          WearEvent[]
+  savedOutfits        SavedOutfit[]
+  recommendations     OutfitRecommendation[]
+  listings            MarketplaceListing[]   @relation("ListingOwner")
+  requestsSent        MarketplaceRequest[]   @relation("RequestRequester")
+  requestsReceived    MarketplaceRequest[]   @relation("RequestOwner")
+  transactionsOwned   CircularTransaction[]  @relation("TransactionOwner")
+  transactionsJoined  CircularTransaction[]  @relation("TransactionParticipant")
+  donationRecords     DonationRecord[]
+  repairRecords       RepairRecord[]
+  activities          SustainabilityActivity[]
+  notifications       AppNotification[]
+  scoreSnapshots      SustainabilityScoreSnapshot[]
+  sessions            AuthSession[]
+
+  @@index([createdAt])
+}
+
+/// Server-side session. Only a hash of the token is stored, never the token.
+model AuthSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// One-time password reset token (only the hash is persisted).
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ==========================================================================
+// Wardrobe
+// ==========================================================================
+
+model ClothingItem {
+  id              String          @id @default(cuid())
+  userId          String
+  name            String
+  category        ClothingCategory
+  color           String
+  colorFamily     ColorFamily
+  pattern         Pattern         @default(Solid)
+  style           StyleTag[]      @default([])
+  material        String?
+  condition       Condition
+  brand           String?
+  size            String?
+  imageUrl        String
+  imagePublicId   String?
+  notes           String?
+  lifecycleStatus LifeCycleStatus @default(IN_WARDROBE)
+  isSeed          Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses   ClothingAnalysis[]
+  wearEvents WearEvent[]
+  outfitItems OutfitItem[]
+  listings   MarketplaceListing[]
+  activities SustainabilityActivity[]
+  donations  DonationRecord[]
+  repairs    RepairRecord[]
+
+  @@index([userId, createdAt])
+  @@index([userId, category])
+  @@index([userId, lifecycleStatus])
+}
+
+model ClothingAnalysis {
+  id                  String             @id @default(cuid())
+  clothingItemId      String
+  userId              String
+  detectedCategory    ClothingCategory
+  detectedColor       String
+  detectedColorFamily ColorFamily
+  detectedPattern     Pattern
+  detectedStyle       StyleTag
+  possibleMaterial    String
+  apparentCondition   Condition
+  visibleIssues       Json               @default("[]")
+  recommendedAction   LifeCycleAction
+  recommendationReason String
+  confidence          Json               @default("{}")
+  alternativeActions  LifeCycleAction[]  @default([])
+  source              AnalysisSource     @default(DEMO_FALLBACK)
+  engineLabel         String
+  userConfirmed       Boolean            @default(false)
+  createdAt           DateTime           @default(now())
+
+  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clothingItemId, createdAt])
+  @@index([userId])
+}
+
+model WearEvent {
+  id             String   @id @default(cuid())
+  userId         String
+  clothingItemId String
+  wornAt         DateTime @default(now())
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: Cascade)
+
+  @@index([clothingItemId, wornAt])
+  @@index([userId, wornAt])
+}
+
+// ==========================================================================
+// Outfits
+// ==========================================================================
+
+model SavedOutfit {
+  id                   String   @id @default(cuid())
+  userId               String
+  name                 String
+  occasion             Occasion
+  style                StylePreference
+  description          String
+  recommendationReason String
+  stylingTips          String[] @default([])
+  // Snapshot of the preferences used, for display in Saved Outfits.
+  weather              WeatherPreference @default(NotSpecified)
+  colorPreference      ColorPreference   @default(NoPreference)
+  source               AnalysisSource    @default(DEMO_FALLBACK)
+  isSeed               Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items OutfitItem[]
+
+  @@index([userId, createdAt])
+}
+
+model OutfitItem {
+  id             String @id @default(cuid())
+  outfitId       String
+  clothingItemId String
+
+  outfit       SavedOutfit  @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem @relation(fields: [clothingItemId], references: [id], onDelete: Cascade)
+
+  @@unique([outfitId, clothingItemId])
+  @@index([clothingItemId])
+}
+
+/// Audit trail of AI recommendation requests (preferences + raw response).
+model OutfitRecommendation {
+  id                String            @id @default(cuid())
+  userId            String
+  occasion          Occasion
+  stylePreference   StylePreference
+  weatherPreference WeatherPreference
+  colorPreference   ColorPreference
+  requestData       Json
+  responseData      Json
+  rejectedItemIds   String[]          @default([])
+  source            AnalysisSource    @default(DEMO_FALLBACK)
+  model             String?
+  createdAt         DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ==========================================================================
+// Marketplace
+// ==========================================================================
+
+model MarketplaceListing {
+  id                 String        @id @default(cuid())
+  ownerId            String
+  clothingItemId     String?
+  title              String
+  description        String
+  category           ClothingCategory
+  condition          Condition
+  listingType        ListingType
+  price              Decimal?      @db.Decimal(10, 2)
+  currency           String        @default("BDT")
+  location           String
+  imageUrls          String[]      @default([])
+  exchangePreference String?
+  donationNote       String?
+  repairServiceType  String?
+  repairTurnaround   String?
+  repairIncludes     String[]      @default([])
+  size               String?
+  brand              String?
+  status             ListingStatus @default(ACTIVE)
+  views              Int           @default(0)
+  isSeed             Boolean       @default(false)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  owner        User                   @relation("ListingOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem?          @relation(fields: [clothingItemId], references: [id], onDelete: SetNull)
+  requests     MarketplaceRequest[]
+  transactions CircularTransaction[]
+  donations    DonationRecord[]
+
+  @@index([status, createdAt])
+  @@index([ownerId, status])
+  @@index([listingType, status])
+  @@index([category, status])
+}
+
+model MarketplaceRequest {
+  id             String        @id @default(cuid())
+  listingId      String
+  requesterId    String
+  ownerId        String
+  requestType    RequestType
+  message        String?
+  offeredItemId  String?
+  offeredItemName String?
+  status         RequestStatus @default(PENDING)
+  respondedAt    DateTime?
+  isSeed         Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  listing   MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  requester User               @relation("RequestRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  owner     User               @relation("RequestOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  transaction CircularTransaction?
+
+  // One open request per (listing, requester) — enforced by a partial unique
+  // index in the migration SQL so cancelled/rejected rows do not block a retry.
+  @@index([listingId, status])
+  @@index([requesterId, status])
+  @@index([ownerId, status])
+}
+
+model CircularTransaction {
+  id              String            @id @default(cuid())
+  listingId       String
+  requestId       String?           @unique
+  ownerId         String
+  participantId   String
+  transactionType RequestType
+  status          TransactionStatus @default(ACTIVE)
+  handoverMethod  String?
+  completedAt     DateTime?
+  isSeed          Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  listing     MarketplaceListing  @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  request     MarketplaceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  owner       User                @relation("TransactionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  participant User                @relation("TransactionParticipant", fields: [participantId], references: [id], onDelete: Cascade)
+  donation    DonationRecord?
+  activities  SustainabilityActivity[]
+
+  @@index([ownerId, status])
+  @@index([participantId, status])
+  @@index([listingId])
+}
+
+model DonationRecord {
+  id             String         @id @default(cuid())
+  userId         String
+  clothingItemId String?
+  listingId      String?
+  transactionId  String?        @unique
+  status         DonationStatus @default(PENDING)
+  notes          String?
+  completedAt    DateTime?
+  createdAt      DateTime       @default(now())
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem?        @relation(fields: [clothingItemId], references: [id], onDelete: SetNull)
+  listing      MarketplaceListing?  @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  transaction  CircularTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+}
+
+model RepairRecord {
+  id             String       @id @default(cuid())
+  userId         String
+  clothingItemId String?
+  description    String
+  status         RepairStatus @default(PENDING)
+  notes          String?
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem? @relation(fields: [clothingItemId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+}
+
+// ==========================================================================
+// Sustainability
+// ==========================================================================
+
+model SustainabilityActivity {
+  id            String         @id @default(cuid())
+  userId        String
+  activityType  ActivityType
+  clothingItemId String?
+  transactionId String?
+  description   String
+  activityDate  DateTime       @default(now())
+  status        ActivityStatus @default(COMPLETED)
+  // Idempotency key: prevents the same business event being counted twice.
+  dedupeKey     String         @unique
+  metadata      Json           @default("{}")
+  isSeed        Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clothingItem ClothingItem?        @relation(fields: [clothingItemId], references: [id], onDelete: SetNull)
+  transaction  CircularTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, activityDate])
+  @@index([userId, activityType])
+}
+
+/// Optional historical reporting only — the live score is always recomputed
+/// from the activity ledger so the two can never disagree.
+model SustainabilityScoreSnapshot {
+  id                 String   @id @default(cuid())
+  userId             String
+  score              Int
+  calculationVersion String   @default("1.0.0")
+  calculatedAt       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, calculatedAt])
+}
+
+model AppNotification {
+  id                String           @id @default(cuid())
+  userId            String
+  type              NotificationType
+  title             String
+  message           String
+  relatedEntityId   String?
+  relatedEntityType String?
+  href              String?
+  isRead            Boolean          @default(false)
+  isSeed            Boolean          @default(false)
+  createdAt         DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+// ==========================================================================
+// Upload assets
+// ==========================================================================
+
+/// Tracks every stored image so orphans can be cleaned up and client-supplied
+/// URLs can be checked against what the server actually owns.
+model UploadAsset {
+  id         String   @id @default(cuid())
+  userId     String
+  url        String
+  publicId   String?
+  provider   String   // "cloudinary" | "local"
+  purpose    String   // "wardrobe" | "listing" | "avatar" | "analysis"
+  bytes      Int      @default(0)
+  mimeType   String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([url])
+}

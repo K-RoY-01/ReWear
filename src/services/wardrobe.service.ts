@@ -1,6 +1,7 @@
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type {
@@ -82,7 +83,7 @@ function requireOwnedItem(id: string) {
 export const wardrobeService = {
   async list(filters: WardrobeFilters = {}): Promise<ClothingItem[]> {
     if (!config.isDemo) {
-      return apiClient.get<ClothingItem[]>('/api/wardrobe', {
+      const items = await apiClient.get<ClothingItem[]>(endpoints.wardrobe.list, {
         search: filters.search,
         category: filters.categories?.join(','),
         color: filters.colorFamilies?.join(','),
@@ -90,6 +91,7 @@ export const wardrobeService = {
         status: filters.lifeCycleStatuses?.join(','),
         sort: filters.sort,
       });
+      return resolveAssetUrl(items);
     }
     await latency();
     return writeDb((db) =>
@@ -101,7 +103,17 @@ export const wardrobeService = {
   },
 
   async get(id: string): Promise<ClothingItem | null> {
-    if (!config.isDemo) return apiClient.get<ClothingItem>(`/api/wardrobe/${id}`);
+    if (!config.isDemo) {
+      try {
+        return resolveAssetUrl(await apiClient.get<ClothingItem>(endpoints.wardrobe.detail(id)));
+      } catch (error) {
+        // A missing or foreign item is a "not found", not a page-level failure.
+        if (error instanceof Error && 'status' in error && (error as { status: number }).status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    }
     await latency();
     return writeDb(
       (db) => db.wardrobe.find((item) => item.id === id && item.ownerId === currentUserId()) ?? null,
@@ -109,7 +121,9 @@ export const wardrobeService = {
   },
 
   async create(input: NewClothingItem): Promise<ClothingItem> {
-    if (!config.isDemo) return apiClient.post<ClothingItem>('/api/wardrobe', input);
+    if (!config.isDemo) {
+      return resolveAssetUrl(await apiClient.post<ClothingItem>(endpoints.wardrobe.create, input));
+    }
     await latency();
     const item: ClothingItem = {
       ...input,
@@ -127,7 +141,11 @@ export const wardrobeService = {
   },
 
   async update(id: string, patch: Partial<ClothingItem>): Promise<ClothingItem> {
-    if (!config.isDemo) return apiClient.patch<ClothingItem>(`/api/wardrobe/${id}`, patch);
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<ClothingItem>(endpoints.wardrobe.detail(id), patch),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const index = db.wardrobe.findIndex((item) => item.id === id && item.ownerId === currentUserId());
@@ -139,7 +157,7 @@ export const wardrobeService = {
 
   async remove(id: string): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.delete(`/api/wardrobe/${id}`);
+      await apiClient.delete(endpoints.wardrobe.detail(id));
       return;
     }
     await latency();
@@ -155,7 +173,11 @@ export const wardrobeService = {
 
   /** Records an actual wear event — this is a real reuse signal. */
   async recordWear(id: string): Promise<ClothingItem> {
-    if (!config.isDemo) return apiClient.post<ClothingItem>(`/api/wardrobe/${id}/wear`);
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.post<ClothingItem>(endpoints.wardrobe.wear(id), {}),
+      );
+    }
     requireOwnedItem(id);
     await latency();
     const updated = writeDb((db) => {

@@ -23,7 +23,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [demoLoading, setDemoLoading] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
+  // `/forgot-password` redirects here with ?reset=1 so the reset dialog opens.
+  const [forgotOpen, setForgotOpen] = useState(
+    () => new URLSearchParams(location.search).get('reset') === '1',
+  );
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotSent, setForgotSent] = useState(false);
 

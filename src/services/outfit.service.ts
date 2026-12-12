@@ -10,8 +10,9 @@
  * own as though it were theirs.
  */
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { runDemoOutfitRecommendations } from '@/mocks/heuristics';
 import { currentUserId } from '@/services/session';
@@ -36,7 +37,7 @@ export const outfitService = {
 
     if (!config.isDemo) {
       const response = await apiClient.post<OutfitRecommendationResponse>(
-        config.ai.recommendEndpoint,
+        endpoints.ai.recommendOutfits,
         { preferences, wardrobe: wardrobe.map(({ id, name, category, colorFamily, style, condition, wearCount }) => ({ id, name, category, colorFamily, style, condition, wearCount })) },
       );
       return validateRecommendations(response, wardrobe);
@@ -53,7 +54,7 @@ export const outfitService = {
   },
 
   async listSaved(): Promise<Outfit[]> {
-    if (!config.isDemo) return apiClient.get<Outfit[]>('/api/outfits');
+    if (!config.isDemo) return resolveAssetUrl(await apiClient.get<Outfit[]>(endpoints.outfits.list));
     await latency();
     return writeDb((db) =>
       db.outfits
@@ -63,7 +64,13 @@ export const outfitService = {
   },
 
   async get(id: string): Promise<Outfit | null> {
-    if (!config.isDemo) return apiClient.get<Outfit>(`/api/outfits/${id}`);
+    if (!config.isDemo) {
+      try {
+        return resolveAssetUrl(await apiClient.get<Outfit>(endpoints.outfits.detail(id)));
+      } catch {
+        return null;
+      }
+    }
     await latency();
     return writeDb(
       (db) => db.outfits.find((outfit) => outfit.id === id && outfit.ownerId === currentUserId()) ?? null,
@@ -78,11 +85,18 @@ export const outfitService = {
     }
 
     if (!config.isDemo) {
-      return apiClient.post<Outfit>('/api/outfits', {
-        ...recommendation,
-        itemIds: ownedIds,
-        preferences,
-      });
+      return resolveAssetUrl(
+        await apiClient.post<Outfit>(endpoints.outfits.list, {
+          name: recommendation.name,
+          itemIds: ownedIds,
+          occasion: recommendation.occasion,
+          style: recommendation.style,
+          description: recommendation.description,
+          stylingTips: recommendation.stylingTips,
+          reason: recommendation.sustainabilityReason,
+          preferences,
+        }),
+      );
     }
 
     await latency();
@@ -126,7 +140,7 @@ export const outfitService = {
 
   async remove(id: string): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.delete(`/api/outfits/${id}`);
+      await apiClient.delete(endpoints.outfits.detail(id));
       return;
     }
     await latency();

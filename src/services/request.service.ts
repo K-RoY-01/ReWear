@@ -9,8 +9,9 @@
  *  - Duplicate open requests on the same listing are rejected.
  */
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type { MarketplaceListing, MarketplaceRequest, RequestStatus, RequestType } from '@/types';
@@ -42,7 +43,13 @@ function notify(ownerId: string, title: string, message: string, href: string) {
 
 export const requestService = {
   async listMine(): Promise<{ sent: MarketplaceRequest[]; received: MarketplaceRequest[] }> {
-    if (!config.isDemo) return apiClient.get('/api/requests');
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.get<{ sent: MarketplaceRequest[]; received: MarketplaceRequest[] }>(
+          endpoints.requests.mine,
+        ),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const me = currentUserId();
@@ -57,8 +64,23 @@ export const requestService = {
     });
   },
 
+  /**
+   * Requests attached to one listing, from the viewer's point of view.
+   *
+   * The API groups requests as `{ sent, received }` because that is what the
+   * inbox screens need. The listing detail page only cares about "is there an
+   * open request between me and this listing?", so the two groups are flattened
+   * and filtered here rather than leaking the envelope into the component.
+   */
   async listForListing(listingId: string): Promise<MarketplaceRequest[]> {
-    if (!config.isDemo) return apiClient.get(`/api/requests`, { listingId });
+    if (!config.isDemo) {
+      const grouped = await apiClient.get<{
+        sent: MarketplaceRequest[];
+        received: MarketplaceRequest[];
+      }>(endpoints.requests.mine);
+      const all = [...(grouped?.sent ?? []), ...(grouped?.received ?? [])];
+      return resolveAssetUrl(all.filter((request) => request.listingId === listingId));
+    }
     return writeDb((db) =>
       db.requests.filter((request) => request.listingId === listingId && request.ownerId === currentUserId()),
     );
@@ -71,11 +93,13 @@ export const requestService = {
     offeredItemName?: string;
   }): Promise<MarketplaceRequest> {
     if (!config.isDemo) {
-      return apiClient.post<MarketplaceRequest>('/api/requests', {
-        listingId: input.listing.id,
-        message: input.message,
-        offeredItemId: input.offeredItemId,
-      });
+      return resolveAssetUrl(
+        await apiClient.post<MarketplaceRequest>(endpoints.requests.create, {
+          listingId: input.listing.id,
+          message: input.message,
+          offeredItemId: input.offeredItemId,
+        }),
+      );
     }
 
     const me = currentUserId();
@@ -142,7 +166,11 @@ export const requestService = {
   },
 
   async respond(id: string, status: Extract<RequestStatus, 'Accepted' | 'Rejected'>): Promise<MarketplaceRequest> {
-    if (!config.isDemo) return apiClient.patch<MarketplaceRequest>(`/api/requests/${id}`, { status });
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<MarketplaceRequest>(endpoints.requests.status(id), { status }),
+      );
+    }
     await latency();
     const updated = writeDb((db) => {
       const request = db.requests.find((entry) => entry.id === id);
@@ -167,7 +195,11 @@ export const requestService = {
   },
 
   async cancel(id: string): Promise<MarketplaceRequest> {
-    if (!config.isDemo) return apiClient.patch<MarketplaceRequest>(`/api/requests/${id}`, { status: 'Cancelled' });
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.post<MarketplaceRequest>(endpoints.requests.cancel(id), {}),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const request = db.requests.find((entry) => entry.id === id);

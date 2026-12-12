@@ -8,8 +8,9 @@
  * is tagged `source: 'demo'` so the UI can label it honestly.
  */
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { runDemoAnalysis } from '@/mocks/heuristics';
 import { currentUserId } from '@/services/session';
@@ -25,14 +26,20 @@ export interface AnalyzeInput {
 export const clothingAnalysisService = {
   async analyze(input: AnalyzeInput): Promise<ClothingAnalysisResponse> {
     if (!config.isDemo) {
-      const response = await apiClient.post<ClothingAnalysisResponse>(config.ai.analyzeEndpoint, {
+      const response = await apiClient.post<ClothingAnalysisResponse>(endpoints.ai.analyzeClothing, {
         imageUrl: input.imageUrl,
         imageName: input.imageName,
         description: input.description,
         categoryHint: input.categoryHint,
       });
       validateAnalysis(response.analysis);
-      return { ...response, source: 'backend', engine: response.engine ?? 'Backend AI service' };
+      // `confidence` may arrive without an `overall` key from the API; the UI
+      // reads per-field values, so no remapping is required beyond the label.
+      return {
+        analysis: response.analysis,
+        source: response.source ?? 'backend',
+        engine: response.engine ?? 'Backend AI service',
+      };
     }
 
     await latency();
@@ -47,7 +54,12 @@ export const clothingAnalysisService = {
   /** Persists a reviewed analysis and records the corresponding activity. */
   async saveAnalysis(itemId: string | null, analysis: ClothingAnalysis) {
     if (!config.isDemo) {
-      return apiClient.post('/api/wardrobe/analysis', { itemId, analysis });
+      if (!itemId) return null;
+      // Confirming attaches the reviewed analysis to an existing wardrobe item;
+      // the item itself is created first by the caller via wardrobeService.create.
+      return resolveAssetUrl(
+        await apiClient.post('/ai/analyze-clothing/confirm', { itemId, analysis }),
+      );
     }
     await latency();
     writeDb((db) => {

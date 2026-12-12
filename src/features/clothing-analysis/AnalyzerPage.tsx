@@ -187,8 +187,9 @@ export default function AnalyzerPage() {
         <Card className="p-4 sm:p-6">
           <ImageUpload
             value={imageUrl}
-            onChange={(url) => {
+            onChange={(url, fileName) => {
               setImageUrl(url);
+              setImageName(fileName ?? '');
               if (!url) setImageName('');
             }}
             size="lg"

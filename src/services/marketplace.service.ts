@@ -1,6 +1,7 @@
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints, type PaginatedListings } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type {
@@ -65,15 +66,23 @@ function applyFilters(listings: MarketplaceListing[], filters: MarketplaceFilter
 export const marketplaceService = {
   async list(filters: MarketplaceFilters = {}): Promise<MarketplaceListing[]> {
     if (!config.isDemo) {
-      return apiClient.get<MarketplaceListing[]>('/api/marketplace/listings', {
-        search: filters.search,
-        category: filters.categories?.join(','),
-        condition: filters.conditions?.join(','),
-        type: filters.listingTypes?.join(','),
-        location: filters.location,
-        sort: filters.sort,
-        status: filters.status,
-      });
+      // The API returns { items, pagination }; the UI renders a flat list, so the
+      // first page (or all rows via a large pageSize) is unwrapped here.
+      const response = await apiClient.get<PaginatedListings<MarketplaceListing>>(
+        endpoints.marketplace.listings,
+        {
+          search: filters.search,
+          category: filters.categories?.join(','),
+          condition: filters.conditions?.join(','),
+          type: filters.listingTypes?.join(','),
+          location: filters.location,
+          sort: filters.sort,
+          status: filters.status,
+          // The marketplace grid filters client-side after a single fetch.
+          pageSize: 48,
+        },
+      );
+      return resolveAssetUrl(response.items);
     }
     await latency();
     return writeDb((db) =>
@@ -85,7 +94,11 @@ export const marketplaceService = {
   },
 
   async listMine(): Promise<MarketplaceListing[]> {
-    if (!config.isDemo) return apiClient.get<MarketplaceListing[]>('/api/marketplace/listings/mine');
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.get<MarketplaceListing[]>(endpoints.marketplace.mine),
+      );
+    }
     await latency();
     return writeDb((db) =>
       db.listings
@@ -95,13 +108,28 @@ export const marketplaceService = {
   },
 
   async get(id: string): Promise<MarketplaceListing | null> {
-    if (!config.isDemo) return apiClient.get<MarketplaceListing>(`/api/marketplace/listings/${id}`);
+    if (!config.isDemo) {
+      try {
+        return resolveAssetUrl(
+          await apiClient.get<MarketplaceListing>(endpoints.marketplace.detail(id)),
+        );
+      } catch (error) {
+        if (error instanceof Error && 'status' in error && (error as { status: number }).status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    }
     await latency();
     return writeDb((db) => db.listings.find((listing) => listing.id === id) ?? null);
   },
 
   async create(payload: ListingFormPayload, seller: { id: string; name: string }): Promise<MarketplaceListing> {
-    if (!config.isDemo) return apiClient.post<MarketplaceListing>('/api/marketplace/listings', payload);
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.post<MarketplaceListing>(endpoints.marketplace.listings, payload),
+      );
+    }
     await latency();
     const listing: MarketplaceListing = {
       id: uid('list'),
@@ -156,7 +184,11 @@ export const marketplaceService = {
   },
 
   async update(id: string, payload: Partial<ListingFormPayload>): Promise<MarketplaceListing> {
-    if (!config.isDemo) return apiClient.patch<MarketplaceListing>(`/api/marketplace/listings/${id}`, payload);
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<MarketplaceListing>(endpoints.marketplace.detail(id), payload),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const listing = db.listings.find((entry) => entry.id === id);
@@ -173,7 +205,11 @@ export const marketplaceService = {
   },
 
   async setStatus(id: string, status: MarketplaceListing['status']): Promise<MarketplaceListing> {
-    if (!config.isDemo) return apiClient.patch<MarketplaceListing>(`/api/marketplace/listings/${id}/status`, { status });
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<MarketplaceListing>(endpoints.marketplace.status(id), { status }),
+      );
+    }
     await latency();
     return writeDb((db) => {
       const listing = db.listings.find((entry) => entry.id === id);
@@ -186,7 +222,7 @@ export const marketplaceService = {
 
   async remove(id: string): Promise<void> {
     if (!config.isDemo) {
-      await apiClient.delete(`/api/marketplace/listings/${id}`);
+      await apiClient.delete(endpoints.marketplace.detail(id));
       return;
     }
     await latency();
@@ -210,7 +246,7 @@ export const marketplaceService = {
 
   /** Locations present in the data, used by the location filter. */
   async locations(): Promise<string[]> {
-    if (!config.isDemo) return apiClient.get<string[]>('/api/marketplace/locations');
+    if (!config.isDemo) return apiClient.get<string[]>(endpoints.marketplace.locations);
     return writeDb((db) => Array.from(new Set(db.listings.map((listing) => listing.location))).sort());
   },
 };

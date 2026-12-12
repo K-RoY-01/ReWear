@@ -1,6 +1,7 @@
 import { config } from '@/constants/config';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
+import { endpoints } from '@/services/http/endpoints';
 import { latency, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import {
@@ -46,7 +47,11 @@ export const methodologyReferences: MethodologyReference[] = [
 
 export const sustainabilityService = {
   async listActivities(): Promise<SustainabilityActivity[]> {
-    if (!config.isDemo) return apiClient.get<SustainabilityActivity[]>('/api/sustainability/activities');
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.get<SustainabilityActivity[]>(endpoints.sustainability.activities),
+      );
+    }
     await latency();
     return writeDb((db) =>
       db.activities
@@ -56,7 +61,9 @@ export const sustainabilityService = {
   },
 
   async summary(): Promise<SustainabilitySummary> {
-    if (!config.isDemo) return apiClient.get<SustainabilitySummary>('/api/sustainability/summary');
+    if (!config.isDemo) {
+      return apiClient.get<SustainabilitySummary>(endpoints.sustainability.summary);
+    }
     await latency();
 
     const { activities, outfitCount } = writeDb((db) => ({
@@ -103,7 +110,9 @@ export const sustainabilityService = {
     itemId?: string | null;
     details: string;
   }): Promise<SustainabilityActivity> {
-    if (!config.isDemo) return apiClient.post<SustainabilityActivity>('/api/sustainability/activities', input);
+    if (!config.isDemo) {
+      return apiClient.post<SustainabilityActivity>(endpoints.sustainability.activities, input);
+    }
     await latency();
     return writeDb((db) => {
       const record: SustainabilityActivity = {

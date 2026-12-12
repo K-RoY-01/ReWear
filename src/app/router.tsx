@@ -106,6 +106,8 @@ const router = createBrowserRouter(
             </RequireOnboardingEntry>,
           ),
         },
+        // Password reset is a dialog on the sign-in page; keep the old URL alive.
+        { path: 'forgot-password', element: <Navigate to="/login?reset=1" replace /> },
         { path: '*', element: withSuspense(<NotFoundPage />) },
       ],
     },
@@ -119,6 +121,11 @@ const router = createBrowserRouter(
       children: [
         { index: true, element: withSuspense(<OverviewPage />) },
         { path: 'wardrobe', element: withSuspense(<WardrobePage />) },
+        /*
+         * Common URL guesses get a redirect rather than falling through to
+         * `wardrobe/:itemId`, which would try to load an item called "new".
+         */
+        { path: 'wardrobe/new', element: <Navigate to="/app/wardrobe/add" replace /> },
         { path: 'wardrobe/add', element: withSuspense(<AddClothingPage />) },
         {
           path: 'wardrobe/:itemId',
@@ -157,6 +164,9 @@ const router = createBrowserRouter(
         },
         { path: 'notifications', element: withSuspense(<NotificationsPage />) },
         { path: 'settings', element: withSuspense(<SettingsPage />) },
+        // Profile and settings were merged; keep the old path working.
+        { path: 'profile', element: <Navigate to="/app/settings" replace /> },
+        { path: '*', element: withSuspense(<NotFoundPage />) },
       ],
     },
     { path: '/home', element: <Navigate to="/" replace /> },
