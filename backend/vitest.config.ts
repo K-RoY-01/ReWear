@@ -1,6 +1,12 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // The frontend's PostCSS/Tailwind config sits at the repository root, and
+  // Vite searches upwards from here, finds it, then fails because Tailwind is
+  // not a backend dependency. Backend tests render no CSS, so use no plugins.
+  css: {
+    postcss: { plugins: [] },
+  },
   test: {
     environment: 'node',
     globals: false,
