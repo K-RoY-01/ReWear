@@ -33,6 +33,7 @@ Everything a reader or examiner needs, in the order they usually need it.
 | --- | --- |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Deployment shapes, environment, database migrations |
 | [GOOGLE-SIGN-IN.md](GOOGLE-SIGN-IN.md) | OAuth client setup, redirect URI, linking rules, failure diagnosis |
+| [OLLAMA.md](OLLAMA.md) | Running the analysis locally with Ollama — no quota, works offline |
 | [BUILD-INSTALLER.md](BUILD-INSTALLER.md) | Building the single-file installer |
 | [GITHUB-SUBMISSION-GUIDE.md](GITHUB-SUBMISSION-GUIDE.md) | How this repository is maintained and submitted week by week |
 

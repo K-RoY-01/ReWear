@@ -7,6 +7,15 @@ const rawMode = (import.meta.env.VITE_APP_MODE ?? 'auto') as 'auto' | 'api' | 'd
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim();
 
 /**
+ * A local vision model (Ollama, LM Studio) can take a minute or more per image on a CPU, so the
+ * browser's patience has to be configurable: VITE_AI_TIMEOUT_MS. Free hosted tiers answer in
+ * seconds and can keep the 60 s default.
+ */
+const configuredAiTimeout = Number(import.meta.env.VITE_AI_TIMEOUT_MS);
+const aiTimeoutMs =
+  Number.isFinite(configuredAiTimeout) && configuredAiTimeout > 0 ? configuredAiTimeout : 60_000;
+
+/**
  * `api`   – always talk to the REST backend.
  * `demo`  – always use the seeded local adapter.
  * `auto`  – use the backend when VITE_API_BASE_URL is set, otherwise demo.
@@ -37,13 +46,14 @@ export const config = {
   },
   /**
    * Request budgets. `ai` must exceed the server's own provider timeout
-   * (OPENAI_TIMEOUT_MS, 45 s by default) or the browser gives up on a call the
+   * (OPENAI_TIMEOUT_MS) or the browser gives up on a call the
    * server is still completing — the classic "sometimes the live model works,
-   * sometimes nothing happens" symptom.
+   * sometimes nothing happens" symptom. Override with VITE_AI_TIMEOUT_MS when
+   * the provider is a local model, which is far slower than a hosted one.
    */
   timeouts: {
     default: 20_000,
-    ai: 60_000,
+    ai: aiTimeoutMs,
     upload: 60_000,
   },
   upload: {
