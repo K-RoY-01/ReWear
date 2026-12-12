@@ -67,7 +67,7 @@ class SRS:
         footer = section.footer
         p = footer.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        run = p.add_run("ReWear SRS · Version 1.0 · Page ")
+        run = p.add_run("ReWear SRS · Version 1.0 · CSE 327 Section 8 · Page ")
         run.font.size = Pt(8)
         run.font.color.rgb = MUTED
 
@@ -234,6 +234,16 @@ def main():
 
     srs = SRS()
     build(srs)
+
+    props = srs.doc.core_properties
+    props.title = "Software Requirements Specification for ReWear"
+    props.subject = "ReWear — AI-Assisted Circular Fashion Platform, SRS v1.0"
+    props.author = "Kanta Roy (2231209042); Simanta Dev Nath (2233500042)"
+    props.category = "CSE 327 — Software Engineering, Section 8, North South University"
+    props.comments = ("Prepared by Kanta Roy (2231209042) and Simanta Dev Nath (2233500042), "
+                      "North South University. Version 1.0 approved.")
+    props.keywords = "SRS; IEEE; Wiegers; ReWear; circular fashion; requirements"
+
     path = srs.save()
     size_kb = path.stat().st_size / 1024
     print(f"wrote {path} ({size_kb:.0f} KB)")

@@ -1,7 +1,7 @@
 # Week 01 — SRS completed and repository maintenance set up
 
 **Dates:** 2026-11-02 → 2026-11-08
-**Author:** KANTA-01
+**Author:** Kanta Roy (2231209042), Simanta Dev Nath (2233500042)
 **Branch / PR:** `docs/week-01-update`
 
 ## 1. Done this week

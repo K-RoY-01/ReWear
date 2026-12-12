@@ -11,13 +11,14 @@ def front_matter(S):
     S.title("ReWear", size=22, space_after=2)
     S.title("An AI-Assisted Circular Fashion Platform", size=13, bold=False,
             color=FOREST_MUTED, space_after=26)
-    S.title("Version 1.0 approved", size=11, bold=False, space_after=44)
-    S.title("Prepared by   ______________________________", size=11, bold=False, space_after=4)
-    S.title("______________________________   ·   Department of Computer Science and Engineering",
-            size=11, bold=False, space_after=4)
-    S.title("______________________________   ·   Course code: Software Engineering",
-            size=11, bold=False, space_after=4)
-    S.title("November 2026", size=11, bold=False, space_after=60)
+    S.title("Version 1.0 approved", size=11, bold=False, space_after=40)
+    S.title("Prepared by", size=11, bold=False, color=FOREST_MUTED, space_after=6)
+    S.title("Kanta Roy  (2231209042)", size=12, bold=True, space_after=2)
+    S.title("Simanta Dev Nath  (2233500042)", size=12, bold=True, space_after=18)
+    S.title("North South University", size=11, bold=False, space_after=4)
+    S.title("CSE 327 \u2014 Software Engineering  \u00b7  Section 8", size=11, bold=False,
+            space_after=4)
+    S.title("5 November 2026", size=11, bold=False, space_after=52)
     S.title("Copyright (c) 2026. Prepared for academic submission.", size=8,
             bold=False, color=FOREST_MUTED)
     S.pagebreak()
@@ -77,10 +78,14 @@ def front_matter(S):
     S.h1("Revision History")
     S.table(
         ["Version", "Name", "Date", "Reason for changes"],
-        [["1.0", "______________________________", "November 2026",
-          "Initial approved baseline. Specifies ReWear v1.0, including password and "
-          "Google sign-in, the AI features and their labelled fallback, the circular "
-          "marketplace, and the sustainability activity score."]],
+                [
+            ["1.0", "Kanta Roy (2231209042)", "5 November 2026",
+             "Initial approved baseline. Specifies ReWear v1.0, including password and Google sign-in, "
+             "the AI features and their labelled fallback, the circular marketplace, and the "
+             "sustainability activity score."],
+            ["1.0", "Simanta Dev Nath (2233500042)", "5 November 2026",
+             "Initial approved baseline. Co-authored with the first reviewer; same scope as above."],
+        ],
         widths=[2.0, 3.4, 3.0, 8.0],
     )
 
