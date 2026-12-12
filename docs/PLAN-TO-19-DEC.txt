@@ -1,0 +1,319 @@
+==========================================================
+ REWEAR -> GITHUB : PLAN FROM TODAY (5 NOV) TO SHOWCASE
+ (19 DEC)
+==========================================================
+
+Read the first box, then follow the weeks.
+
+
+==========================================================
+ FIRST: THE COMMIT-DATE QUESTION
+==========================================================
+
+You asked: how do we show commits "2 months ago to a few days
+ago"?
+
+Short answer: you cannot create 2 months of history today.
+Backdating commits is falsification of the record your
+faculty is grading on, and it is easy to spot:
+
+ - GitHub shows BOTH the author date and the committer date.
+   A backdated commit reads "authored 12 Sep" but
+   "committed 5 Nov".
+ - Your repository activity feed shows ONE push event with
+   everything in it. A two-month project has many pushes.
+ - Issues and pull requests cannot be backdated at all.
+   They carry the server's timestamp.
+ - Every Actions run is stamped when it actually ran.
+ - Your local `git reflog` and your machine's file dates will
+   not match the story if anyone asks.
+
+So the trail would look deliberately manufactured, which is
+worse than a short honest trail.
+
+THE GOOD NEWS: you probably do not need to.
+GitHub displays the AUTHOR DATE of each commit. Push
+everything today and the commit list still shows commits
+dated 5, 9, 24 and 30 November - a real spread across four
+weeks, not one dump. Check what you actually have:
+
+type this:
+cd /d C:\Users\siman\Downloads\ReWear\rewear
+
+type this:
+git log --date=short --pretty=format:"%ad  %s"
+
+  If the dates are spread across several days/weeks, good -
+  that history is real and it publishes itself.
+
+  If every line shows today's date, your honest history
+  starts today. That is fine: you have 6 weeks to 19 Dec,
+  which is enough to build a visible trail (WEEKS 1-6 below).
+
+ALSO CHECK FOR FUTURE DATES:
+  If any commit is dated AFTER today (for example one built
+  on a machine whose clock was wrong), it will look broken on
+  GitHub - a commit from the future. Fix the clock error, and
+  nothing else, with the command in the LAST SECTION of this
+  file. Correcting a wrong clock is honest; inventing dates
+  is not.
+
+
+==========================================================
+ WHAT YOU HAVE AND WHAT IS MISSING
+==========================================================
+
+On GitHub today: 1 commit, only a README, no issues, no pull
+requests, no Actions runs. Nothing the faculty checks exists
+yet. That is what these 6 weeks are for.
+
+What is already prepared for you in rewear-github-kit.zip:
+  docs\weekly\        the weekly update template + week 01
+  docs\TESTING.md     all 102 tests listed by file
+  docs\START-HERE.txt the short setup steps
+  .github\            pull request + issue templates
+  README.md           corrected test counts + CI badges
+  docs\srs\           the finished SRS
+
+
+==========================================================
+ WEEK 0  (today, before anything else)  ~20 minutes
+==========================================================
+
+type this:
+cd /d C:\Users\siman\Downloads\ReWear\rewear
+
+type this:
+tar -xf rewear-github-kit.zip
+
+type this:
+git config user.name "Kanta Roy"
+
+type this:
+git config user.email "350631528+KANTA-01@users.noreply.github.com"
+
+  (both teammates must do this on their own machine, each
+   with their OWN GitHub account, or only one of you will
+   appear in the contribution history)
+
+type this:
+git remote add origin https://github.com/KANTA-01/ReWear.git
+
+  if it says "already exists":
+  git remote set-url origin https://github.com/KANTA-01/ReWear.git
+
+type this:
+git push -u origin main --force
+
+  browser opens, sign in, allow. Then open the repo and check:
+   - folders backend, src, docs, .github are there
+   - Actions tab: the CI run turns GREEN (takes 3-5 minutes)
+   - Insights > Contributors: your name appears
+
+Both of you: sign in to GitHub and confirm you are added as a
+collaborator (Settings > Collaborators), otherwise the second
+person cannot push.
+
+
+==========================================================
+ WEEKS 1-6  THE SAME LOOP EVERY WEEK
+==========================================================
+
+Every week = 1 branch + 2-3 commits + 1 pull request +
+1 closed issue + 1 weekly update. About 2 hours of work per
+week, spread over the week. This is what produces all three
+things your faculty listed.
+
+---- start of week ----
+
+type this:
+git switch main
+
+type this:
+git pull
+
+type this:
+git switch -c feat/week1-<what you are doing>
+
+Then work. Commit at the end of EACH session (not each week):
+
+type this:
+git add -A
+
+type this:
+git commit -m "feat(marketplace): add transaction status tests"
+
+  message rules: type(area): what changed
+  types: feat fix test docs refactor chore a11y
+  "fix bug" is not a message. "fix(auth): recover session
+  after OAuth redirect" is.
+
+---- end of week ----
+
+type this:
+git push -u origin feat/week1-<what you are doing>
+
+  open the printed link, Create pull request, wait for the
+  green tick, Squash and merge, delete branch.
+
+Then the weekly update file + issue:
+
+type this:
+git switch main
+
+type this:
+git pull
+
+type this:
+git switch -c docs/week1-update
+
+  copy docs\weekly\TEMPLATE.md to docs\weekly\week-01.md
+  (for week 2 use week-02.md, and so on) and fill 5 sections:
+  done / in progress / blocked / evidence / next week
+
+type this:
+git add docs/weekly
+
+type this:
+git commit -m "docs(weekly): add week 01 project update"
+
+type this:
+git push -u origin docs/week1-update
+
+  merge the pull request, then on the website:
+  Issues > New issue > Weekly project update > paste same text
+
+
+==========================================================
+ WHAT TO DO IN EACH OF THE 6 WEEKS
+==========================================================
+
+WEEK 1  (5-11 Nov)  publish + first update
+  - WEEK 0 push above
+  - commit the kit files (weekly template, TESTING.md, SRS)
+  - week-01.md update  (already written for you)
+  - create labels: weekly-update task bug docs test feat
+  - create board: Backlog / This week / In progress /
+    In review / Done
+  - open 7 backlog issues from the SRS (list in START-HERE)
+
+WEEK 2  (12-18 Nov)  tests + docs
+  - two new backend tests for the marketplace transaction
+    steps (FR-MKT-07..FR-MKT-11) - the least covered area
+  - PR: "test(marketplace): cover handed-over and completed"
+  - docs\TESTING.md updated with the new counts
+  - week-02.md
+
+WEEK 3  (19-25 Nov)  a visible feature
+  - wardrobe filter or analysis review correction screen
+  - PR with before/after screenshots in docs\screenshots\
+  - close 2 issues with "Closes #4, #5" in the PR body
+  - week-03.md
+
+WEEK 4  (26 Nov-2 Dec)  accessibility + polish
+  - keyboard walk-through, focus rings, labels
+  - PR: "a11y(forms): label every input"
+  - week-04.md
+
+WEEK 5  (3-9 Dec)  documentation freeze
+  - finish the SRS open questions you can answer (TBD-05,
+    TBD-07) in docs\PROJECT-REPORT.md
+  - final README pass, docs\README.md index updated
+  - week-05.md
+
+WEEK 6  (10-16 Dec)  rehearsal
+  - full run-through on a clean machine using the installer
+  - fix whatever breaks, screenshot everything
+  - week-06.md
+  - tag the release (below)
+
+17-19 Dec: prepare the showcase itself, no new code.
+
+
+==========================================================
+ 19 DEC SHOWCASE - WHAT TO PUT ON SCREEN
+==========================================================
+
+Before you walk in, make sure all of this is true:
+
+  [ ] main is green (badge at top of README)
+  [ ] Actions tab has ~10+ runs, spread over 6 weeks
+  [ ] Pull requests: 12+ merged, each with a description
+  [ ] Issues: closed ones show the work, board shows movement
+  [ ] docs/weekly/ has week-01 ... week-06
+  [ ] Contributors shows BOTH of you with real commit counts
+  [ ] a release is tagged (see below)
+  [ ] live demo URL works
+
+Tag the release on the showcase morning:
+
+type this:
+git switch main
+
+type this:
+git pull
+
+type this:
+git tag -a v1.0.0 -m "ReWear v1.0 - final submission"
+
+type this:
+git push origin v1.0.0
+
+  then GitHub > Releases > Draft a new release > choose
+  v1.0.0 > paste the week-06 summary > Publish.
+  Attach: the SRS .docx/.pdf, PROJECT-REPORT.pdf, and
+  ReWear-complete-project.mjs.
+
+Live demo: if Pages is enabled (Settings > Pages > Source =
+GitHub Actions) your app runs at
+https://kanta-01.github.io/ReWear/
+Have that open in a tab before you present.
+
+Show them, in this order:
+  1. the app running (Pages URL)
+  2. README with green badges
+  3. Actions tab, one green run opened, tests listed
+  4. Pull requests list (the review trail)
+  5. board + weekly updates
+  6. docs/srs + report
+
+
+==========================================================
+ IF YOUR FACULTY ASKS ABOUT THE EARLIER MONTHS
+==========================================================
+
+Tell the truth in one sentence and move on:
+  "We built most of the product before we adopted a formal
+   Git workflow, so version control starts on 5 November.
+   The record from that point is complete: every commit,
+   pull request, test run and weekly update."
+
+Then point at the reconstruction: docs\PROJECT-REPORT.md and
+docs\screenshots\ show what existed earlier, and the SRS
+records the requirements. A late-but-clean history with an
+honest explanation beats a fabricated one that falls apart
+under one question.
+
+
+==========================================================
+ FIXING COMMITS DATED IN THE FUTURE (clock error only)
+==========================================================
+
+Only if `git log --date=short` shows dates AFTER today.
+Replace the date below with a truthful date (the day you
+actually did the work), then:
+
+type this:
+git filter-branch -f --env-filter "if [ \"\$GIT_AUTHOR_DATE\" \> \"2026-12-01\" ]; then export GIT_AUTHOR_DATE=\"2026-11-05T18:00\"; export GIT_COMMITTER_DATE=\"2026-11-05T18:00\"; fi" -- --all
+
+  this only corrects a wrong clock. It does not invent a
+  history, and it should be done BEFORE the first push if
+  possible (after pushing, it needs a force push).
+
+
+==========================================================
+ EVERY WEEK, ON ONE LINE
+==========================================================
+
+branch -> commit each session -> push -> pull request ->
+merge -> weekly update file -> issue -> next week.
