@@ -8,7 +8,7 @@ Everything below is already prepared in the repo: `.gitignore`, `.prettierrc.jso
 
 ## 1. First push (the repo already has an initial commit)
 
-The workspace copy already contains a git repository on branch `main` with two commits. Do **not**
+The workspace copy already contains a git repository on branch `main` with a clean working tree. Do **not**
 run `git init` again — just point it at GitHub.
 
 ```bash
