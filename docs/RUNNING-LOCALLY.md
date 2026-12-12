@@ -1,190 +1,346 @@
-# Running ReWear on localhost
+# Running ReWear on a new computer
 
-ReWear is two processes: a **React frontend** (Vite, port 5173) and a
-**REST API** (Express, port 5000) backed by **PostgreSQL**. This guide covers running both, presenting
-the app, and fixing the things that usually go wrong.
+A complete, from-scratch setup for any machine — Windows, macOS or Linux.
+Follow it top to bottom; each part ends with something you can check before
+moving on.
 
-If you only want to click through the interface with no database, jump to
-[Option C — frontend only](#option-c--frontend-only-demo-mode).
+**Time:** ~15 minutes, most of it watching `npm` download packages.
+**You need:** Node.js 20+, PostgreSQL, and this project folder.
 
 ---
 
-## Option A — the full stack (recommended)
+## Part 1 — Install the prerequisites
 
-**Requires:** Node.js 18+ (tested on 20.20.2), npm, and PostgreSQL 15+ (tested on 17).
+### Node.js 20 or newer
 
-### 1. Database
+Download the **LTS** installer from <https://nodejs.org> and accept the defaults.
 
-Create a database and a user (once):
-
-```bash
-psql -U postgres -c "CREATE USER rewear WITH PASSWORD 'rewear';"
-psql -U postgres -c "CREATE DATABASE rewear OWNER rewear;"
-```
-
-Your connection string is:
-
-```
-postgresql://rewear:rewear@127.0.0.1:5432/rewear
-```
-
-### 2. API
+Check it — open a terminal and run:
 
 ```bash
+node --version
+```
+
+You need `v20.x` or higher. The API refuses to start on older versions.
+
+> npm comes bundled with Node; you do not install it separately.
+
+### PostgreSQL
+
+**Windows** — install from <https://www.postgresql.org/download/windows/>.
+Remember the password you set for the `postgres` superuser; you need it in Part 4.
+Leave the port at `5432`. Let the installer register it as a Windows service
+(`postgresql-x64-17`), so it starts with the machine.
+
+**macOS:**
+
+```bash
+brew install postgresql@17
+brew services start postgresql@17
+```
+
+**Ubuntu / Debian:**
+
+```bash
+sudo apt install postgresql
+sudo systemctl start postgresql
+```
+
+Check it is running:
+
+```bash
+psql --version
+```
+
+---
+
+## Part 2 — Get the project onto the machine
+
+Either unzip the project archive wherever you want it (a folder **without
+spaces** avoids a lot of quoting pain), or clone your repository.
+
+You should end up with a folder containing:
+
+```
+rewear/
+├── src/            ← React frontend source
+├── backend/        ← Express + Prisma API
+├── public/
+├── package.json
+└── README.md
+```
+
+Everything below is run from `rewear/` unless it says otherwise.
+
+---
+
+## Part 3 — Install dependencies
+
+There are **two** `package.json` files and both matter:
+
+```bash
+cd rewear
+npm ci
 cd backend
-cp .env.example .env
+npm ci
 ```
 
-Edit `backend/.env` and set **`DATABASE_URL`** and **`AUTH_SECRET`** (any long random string, 32+
-characters). Everything else has a working default.
+`npm ci` installs exactly the versions in the lockfile — faster and more
+reproducible than `npm install`.
 
-```bash
-npm install
-npx prisma migrate deploy     # create the tables
-npm run seed                  # optional: the demo workspace
-npm run dev                   # → http://localhost:5000
-```
-
-Check it:
-
-```bash
-curl -s http://localhost:5000/api/health
-```
-
-```json
-{ "status": "ok", "database": "connected", "ai": "demo-fallback", "storage": "local-disk" }
-```
-
-`ai: demo-fallback` and `storage: local-disk` are expected without an OpenAI key and Cloudinary
-credentials — the app is fully usable, and it labels that honestly rather than pretending otherwise.
-API documentation is at **http://localhost:5000/api/docs**.
-
-### 3. Frontend
-
-In a second terminal, from the project root:
-
-```bash
-npm install
-echo "VITE_API_BASE_URL=/api" > .env.local
-npm run dev                   # → http://localhost:5173
-```
-
-`VITE_API_BASE_URL=/api` makes the browser talk to Vite, which proxies `/api`, `/uploads` and `/seed`
-to the API. That keeps the session cookie same-origin, so there is no CORS setup and images work
-everywhere — including inside a hosted preview pane, where `localhost:5000` is not reachable from the
-viewer's machine.
-
-### 4. Sign in
-
-| Email | Password | What you see |
-| --- | --- | --- |
-| `ayesha@rewear.app` | `rewear123` | 10 garments, 2 outfits, 47 points, Sprout level |
-| `rahim@rewear.app` | `rewear123` | The counterpart for exchanges and repair services |
-| `maya@rewear.app` | `rewear123` | A second member, so the marketplace looks alive |
-
-Signing in as two of them in two browser profiles is the best way to demo a request end to end:
-Maya requests a listing, Ayesha accepts it, both see the transaction.
+> Skipping the **root** install is the most common cause of a confusing
+> `Cannot find module 'tailwindcss'` error later. Do both.
 
 ---
 
-## Option B — production build
+## Part 4 — Create the database
+
+### If PostgreSQL is not already on the machine
 
 ```bash
-npm run build        # type-check + bundle to dist/
-npm run preview      # → http://localhost:4173
+# connect as the superuser (Windows: use SQL Shell / psql from the Start menu)
+psql -U postgres
 ```
 
-The preview server also proxies the API (configured in `vite.config.ts`), so the same `.env.local`
-works. `npm run preview` is faster and immune to a file-watcher hiccup — **use this on presentation
-day.**
-
-> The app uses client-side routing (`createBrowserRouter`). A static server that does not rewrite
-> unknown paths to `index.html` will 404 on a hard refresh of a deep link such as
-> `/app/sustainability`. Vite's `preview` handles the fallback; if you use
-> `python -m http.server`, always start from `/` and navigate with clicks.
-
-### Show it on a phone (same Wi-Fi)
-
-```bash
-npm run dev -- --host
+```sql
+CREATE DATABASE rewear;
+\q
 ```
 
-Vite prints a `Network:` URL, e.g. `http://192.168.0.42:5173`. Open it on the phone — but note the API
-proxy target is `127.0.0.1:5000`, which is correct because the *proxy* runs on your machine. If the
-phone cannot load anything, allow Node through the OS firewall for private networks.
+That is enough — the app connects as `postgres` with the password you set during
+installation.
 
-The layout is responsive down to 360 px: below `lg` the sidebar becomes a drawer plus a bottom tab bar.
+### If you prefer a dedicated user (recommended on a shared machine)
+
+```sql
+CREATE USER rewear WITH PASSWORD 'rewear';
+CREATE DATABASE rewear OWNER rewear;
+\q
+```
+
+Use the matching connection string in Part 5.
 
 ---
 
-## Option C — frontend only (demo mode)
+## Part 5 — Configure `backend/.env`
 
-No database, no API, nothing to install but Node:
+The API reads its configuration from `backend/.env`. Create it:
 
 ```bash
-npm install
-npm run dev          # with no VITE_API_BASE_URL set
+cd rewear/backend
+cp .env.example .env      # Windows: copy .env.example .env
 ```
 
-The app runs entirely against a seeded dataset in `localStorage`, with every screen working. It says
-so on screen — a demo banner and explicit copy on any screen whose data is local.
+Then edit it. **Two values are mandatory:**
 
-On `/login`, choose **“Continue with the demo account”**, or register: every new demo account gets its
-own consistent sample workspace. Data lives under the `rewear.demo.db.v2` key in that browser profile;
-nothing leaves the machine, and clearing site data is the same as a reset.
+```ini
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/rewear"
+AUTH_SECRET=replace-me-with-a-long-random-string
+```
 
-This is the right option for a machine without PostgreSQL, or a room where installing things is not an
-option.
+Generate a good secret:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+If you created a dedicated user in Part 4, the URL is
+`postgresql://rewear:rewear@127.0.0.1:5432/rewear`.
+
+Everything else is optional and degrades gracefully:
+
+| Variable | Without it |
+| --- | --- |
+| `OPENAI_API_KEY` | AI features use the labelled sample engine (still fully clickable) |
+| `OPENAI_BASE_URL` / `OPENAI_MODEL` | Point the AI at a free provider — see Part 9 |
+| `CLOUDINARY_*` | Uploads are stored in `backend/uploads/` on disk |
+| `GOOGLE_CLIENT_ID` / `_SECRET` | "Continue with Google" is hidden; password sign-in works |
+
+### Rules that save you an hour
+
+- **One `=` per line.** `DATABASE_URL=DATABASE_URL=postgresql://…` fails with a
+  `P1012` schema error.
+- No spaces around `=`.
+- If a password contains `@ : / # %`, percent-encode it (`@` → `%40`,
+  `#` → `%23`, `:` → `%3A`, `/` → `%2F`).
+- Never commit `.env` — it is gitignored already.
 
 ---
 
-## Presenting checklist
+## Part 6 — Create the tables and seed demo data
 
-1. The night before: `npm run build` in the root, `npm run seed` in `backend/`, then start the API and
-   `npm run preview`. Confirm both are up.
-2. Open the frontend in a **fresh incognito window** so no stale session interferes.
-3. Sign in as **Ayesha**. Confirm the dashboard shows **10 wardrobe items** and **47 points / Sprout** —
-   that is the seeded baseline.
-4. Keep a second terminal visible with the API logs; they show every request and every rejected rule.
-5. Browser zoom 110–125 % (`Ctrl +`), bookmarks bar hidden (`Ctrl+Shift+B`), full screen (`F11`).
-6. For Q&A, the strongest screens are **Sustainability → Score & rules** (the published formula and the
-   "not an official sustainability rating" disclaimer) and **Analyzer → result** (a labelled sample
-   result, with material hedged as "possibly").
+```bash
+cd rewear/backend
+npx prisma migrate deploy
+npx prisma generate
+npm run seed
+```
+
+`migrate deploy` builds the schema from the committed migrations — it never
+drops data. `npm run seed` loads the demo wardrobe, marketplace listings and the
+three demo accounts.
+
+> **`npx` runs from Command Prompt on Windows.** If PowerShell objects with
+> *"running scripts is disabled on this system"*, either use `cmd`, or run
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or call
+> `npx.cmd` / `npm.cmd` explicitly.
 
 ---
 
-## If something goes wrong
+## Part 7 — Build and start
+
+```bash
+cd rewear
+npm run build
+cd backend
+npm run build
+npm start
+```
+
+Open **http://localhost:5000** — frontend and API served from one origin, so the
+httpOnly session cookie, uploaded images and seeded photos all just work.
+
+**Sign in:**
+
+| Account | Password |
+| --- | --- |
+| `ayesha@rewear.app` | `rewear123` |
+| `rahim@rewear.app` | `rewear123` |
+| `maya@rewear.app` | `rewear123` |
+
+Checkpoint: `http://localhost:5000/api/health` should report the database as
+connected, and name whichever AI model is configured (or `demo-fallback`).
+
+---
+
+## Part 8 — Running it again tomorrow
+
+Setup is a one-time cost. After the first run:
+
+```bash
+cd rewear/backend
+npm start
+```
+
+That is the whole launch procedure. No migrate, no seed, no build.
+
+Rebuild only when source files change:
+
+| Changed | Rebuild |
+| --- | --- |
+| `src/**` (frontend) | `npm run build` in `rewear/` |
+| `backend/src/**` | `npm run build` in `backend/` |
+| `backend/prisma/schema.prisma` | `npx prisma migrate deploy` then rebuild |
+
+`npm run seed` **resets** the demo data — it is not a backup step.
+
+### Developer mode (hot reload)
+
+If you are editing code, run two terminals instead:
+
+```bash
+# terminal 1
+cd rewear/backend && npm run dev      # API on :5000, restarts on save
+```
+
+```bash
+# terminal 2
+cd rewear && npm run dev              # Vite on :5173, proxies /api to :5000
+```
+
+Use **http://localhost:5173** in that mode. The proxy keeps everything
+same-origin, so cookies behave identically.
+
+---
+
+## Part 9 — Optional: enable the AI features for free
+
+Free, no card required:
+
+1. Get a key at <https://aistudio.google.com> → *Get API key*.
+2. In `backend/.env`:
+
+```ini
+OPENAI_API_KEY=your_gemini_key
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_MODEL=gemini-flash-lite-latest
+```
+
+3. Restart and confirm `http://localhost:5000/api/health` names that model.
+
+`gemini-flash-lite-latest` is recommended because the browser gives up on any
+request after 20 seconds and the larger Flash models can exceed that while
+reasoning. `gemini-flash-latest` also works if you don't mind waiting.
+
+**Groq is no longer a free option for this app:** its free vision models
+(Llama 4 Scout, Llama 3.3 70B) were shut down in mid-2026, so the Clothing
+Analyzer — which sends a photo — cannot work there. The Outfit Recommender,
+which is text-only, still can.
+
+Without any key the app is fully usable: the analyzer and recommender return
+results from a local sample engine, clearly labelled as demo output.
+
+---
+
+## Part 10 — Optional: Google sign-in
+
+1. <https://console.cloud.google.com> → new project.
+2. **APIs & Services → OAuth consent screen** → External → fill in the app name
+   and your email.
+3. **Credentials → Create credentials → OAuth client ID → Web application**.
+4. Authorised redirect URI — exactly:
+
+   ```
+   http://localhost:5000/api/auth/google/callback
+   ```
+
+5. Put both values in `backend/.env`:
+
+```ini
+GOOGLE_CLIENT_ID=…apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-…
+```
+
+6. Restart. `http://localhost:5000/api/auth/providers` should now say
+   `{"password":true,"google":true}`.
+
+While the consent screen is in **Testing** mode only listed test users can sign
+in — add them under *OAuth consent screen → Test users*, or everyone else gets
+`403: access_denied`.
+
+Full walkthrough with the security rationale: [`GOOGLE-SIGN-IN.md`](./GOOGLE-SIGN-IN.md).
+
+---
+
+## Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| Frontend shows errors on every screen | The API is not running. Start `npm run dev` in `backend/` and re-check `/api/health`. |
-| `Can't reach the API` toast | `.env.local` is missing or wrong. It should contain `VITE_API_BASE_URL=/api`. Restart Vite after changing it — Vite reads env at startup. |
-| `Port 5173 is already in use` | Vite picks 5174 and prints the URL, or kill the old process: `lsof -ti:5173 \| xargs kill`. |
-| `Port 5000 is already in use` | Kill the old API: `lsof -ti:5000 \| xargs kill`. |
-| Images do not appear | Asset URLs are origin-relative and served through the Vite proxy. If you opened the frontend on a different port than Vite, restart it so the proxy applies. |
-| `429 Too many requests` | Rate limiting is doing its job (20 auth attempts per 15 minutes). Wait, or raise `AUTH_RATE_LIMIT_MAX` in `backend/.env` and restart. |
-| Prisma: `P1001 can't reach database` | PostgreSQL is not running, or `DATABASE_URL` is wrong. Check `pg_isready`. |
-| Prisma: `Environment variable not found: DATABASE_URL` | `backend/.env` is missing. Copy `.env.example` and set the value. |
-| Migrations out of date after a pull | `npx prisma migrate deploy` in `backend/`. |
-| Want a clean demo again | `cd backend && npm run db:reset` — drops, re-migrates and re-seeds. **Development only.** |
-| `npm install` fails behind a proxy | `npm config set proxy` / `https-proxy`, or copy a working `node_modules`. |
+| `ENOENT … open '…\ReWear\package.json'` | Wrong folder. `npm start` must run inside `backend/` |
+| `P1012 … URL must start with the protocol postgresql://` | `DATABASE_URL` is malformed or the key is doubled: `DATABASE_URL=DATABASE_URL=…` |
+| `P1001 Can't reach database server` | PostgreSQL is not running, or wrong port. Check the service / `systemctl status postgresql` |
+| `Invalid environment configuration` | A required value is missing or malformed. The console lists every offending field |
+| `running scripts is disabled on this system` | PowerShell policy. Use `cmd`, or `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or call `npm.cmd` / `npx.cmd` |
+| `EADDRINUSE :5000` | An old server still owns the port. Close that window, or `netstat -ano \| findstr :5000` → `taskkill /PID <pid> /F` |
+| `Cannot find module 'tailwindcss'` when running backend tests | The root `npm ci` was skipped. Run it from `rewear/` |
+| Frontend still shows old behaviour after a rebuild | Browser cache. `Ctrl+Shift+R`, and make sure only one server is on :5000 |
+| AI says *"did not respond in time"* | That message is a catch-all, not a timeout. The real provider error is in the server console |
+| AI returns "Demo sample result" | No key, an invalid key, or a rate limit. The banner names the actual reason |
+| Google returns `redirect_uri_mismatch` | The console URI differs from `http://localhost:5000/api/auth/google/callback` — no trailing slash, `http` not `https` |
+| Google returns `403 access_denied` | Consent screen still in Testing and you are not a listed test user |
 
 ---
 
-## Useful commands
+## Verification checklist
 
-```bash
-# Backend
-npm run dev            # tsx watch on :5000
-npm test               # 60 integration tests (uses a separate rewear_test database)
-npm run typecheck      # 0 errors expected
-npm run seed           # idempotent demo data
-npm run db:reset       # drop + migrate + seed (dev only)
+Run through this after any setup on a new machine:
 
-# Frontend
-npm run dev            # Vite on :5173
-npm test               # 18 tests
-npm run typecheck      # 0 errors expected
-npm run build          # production bundle
-npm run preview        # serve the bundle on :4173
-```
+- [ ] `http://localhost:5000/api/health` → `ok`, database connected
+- [ ] Sign in as `ayesha@rewear.app` / `rewear123`
+- [ ] **My Wardrobe** lists 15 items with photos
+- [ ] **Clothing Analyzer** returns a result (labelled live AI or demo)
+- [ ] **Outfit Recommender** builds combinations from the wardrobe
+- [ ] **Marketplace** shows 5 seeded listings
+- [ ] **Sustainability** dashboard renders the score and charts
+- [ ] Settings toggles sit inside their tracks in both positions
+- [ ] If configured: **Continue with Google** appears and completes

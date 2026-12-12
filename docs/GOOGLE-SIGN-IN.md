@@ -144,6 +144,7 @@ expected, not a bug.
 | No Google button | `providers` says `google:false` — bad or missing env values, or no restart |
 | `redirect_uri_mismatch` at Google | The URI in the console differs from `http://localhost:5000/api/auth/google/callback` |
 | `Error 403: access_denied` | The consent screen is still in **Testing** and your address is not a test user. Add it under *OAuth consent screen → Test users* |
+| Back at `/login` with **no** error message | Fixed in the 8 Dec update: the SPA gated on a local session record that a redirect can never write. Re-apply the patch and rebuild the frontend |
 | Bounced to `/login?error=google_expired` | You took longer than 10 minutes at the consent screen. Try again |
 | Bounced to `/login?error=google_failed` | Look at the API console — the real reason is logged as `google oauth callback failed` |
 | "That account signs in with Google" | Correct: that account has no password. Use the Google button, or reset the password to set one |

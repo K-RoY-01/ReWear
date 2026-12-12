@@ -77,6 +77,11 @@ from a mockup.
 
 ## 2. Quick start
 
+> Setting this up on a fresh machine? Follow
+> [`docs/RUNNING-LOCALLY.md`](docs/RUNNING-LOCALLY.md) instead — it covers
+> prerequisites, database creation, a full troubleshooting table and the
+> optional AI/Google configuration, in order.
+
 > **In a hurry?** `ReWear-complete-project.mjs` (distributed separately, not in git) is this whole
 > project in one file. With Node 20+ installed:
 >
