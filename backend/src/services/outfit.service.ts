@@ -13,6 +13,7 @@ import { extractJson, outfitResponseSchema } from '../ai/schemas';
 import { OUTFIT_SYSTEM, buildOutfitPrompt } from '../ai/prompts';
 import { requestTextCompletion } from '../integrations/openai.client';
 import { FALLBACK_ENGINE_LABEL, runFallbackOutfits } from '../ai/fallback-engine';
+import { onePerSlot } from '../ai/outfit-slots';
 import {
   categoryMap,
   colorFamilyMap,
@@ -80,6 +81,18 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
   // Both real wardrobe items and preview garments can be selected; anything else is not styled.
   const selectable = [...pending, ...owned];
   const selectableIds = new Set(selectable.map((item) => item.id));
+  const categoryById = new Map(selectable.map((item) => [item.id, item.category]));
+
+  /*
+   * Repair, don't reject: if a model puts two bottoms in one outfit, the look is still usable once the
+   * second one is dropped. Hand-picked garments keep their slot, so the repair can never remove the
+   * piece the user pointed at.
+   */
+  const keepOnePerSlot = (ids: string[], preferIds: string[]): string[] =>
+    onePerSlot(
+      ids.map((id) => ({ id, category: categoryById.get(id) ?? 'Others' })),
+      preferIds,
+    ).map((entry) => entry.id);
 
   const requested = input.preferences.itemIds ?? [];
   const invalidRequested = requested.filter((id) => !selectableIds.has(id));
@@ -196,9 +209,11 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
   const outfits: OutfitRecommendation[] = [];
 
   for (const outfit of rawOutfits) {
-    const validIds = outfit.itemIds.filter((id) => selectableIds.has(id));
+    const ownedIds = outfit.itemIds.filter((id) => selectableIds.has(id));
     const invalid = outfit.itemIds.filter((id) => !selectableIds.has(id));
     rejectedItemIds = [...new Set([...rejectedItemIds, ...invalid])];
+
+    const validIds = keepOnePerSlot(ownedIds, mustInclude.map((item) => item.id));
 
     if (validIds.length < 2) continue;
 
@@ -238,7 +253,10 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
     });
 
     for (const outfit of anchored) {
-      const validIds = outfit.itemIds.filter((id) => selectableIds.has(id));
+      const validIds = keepOnePerSlot(
+        outfit.itemIds.filter((id) => selectableIds.has(id)),
+        mustInclude.map((item) => item.id),
+      );
       if (validIds.length < 2) continue;
       outfits.push({
         id: `rec_${outfits.length + 1}_${Date.now()}`,

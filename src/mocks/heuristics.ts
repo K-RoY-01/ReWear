@@ -30,6 +30,7 @@ import {
   type StyleTag,
 } from '@/types';
 import { hashString, uid } from '@/lib/utils';
+import { fitsSlots, slotOf, type OutfitSlot } from '@/lib/outfit-slots';
 
 /* -------------------------------------------------------------------------- */
 /*                          Clothing lifecycle analyser                       */
@@ -451,13 +452,20 @@ export function runDemoOutfitRecommendations(
 
   for (let variant = 0; variant < count; variant += 1) {
     const used = new Set<string>();
+    const takenSlots: OutfitSlot[] = [];
     const parts: ClothingItem[] = [];
 
+    /*
+     * Adding a garment is the only place an outfit grows, so the one-per-slot rule belongs here.
+     * Guarding ids alone let the anchor plus a hand-picked piece put two pairs of trousers in the
+     * same look; `fitsSlots` also stops a dress sharing an outfit with a top or a bottom.
+     */
     const add = (item?: ClothingItem) => {
-      if (item && !used.has(item.id)) {
-        used.add(item.id);
-        parts.push(item);
-      }
+      if (!item || used.has(item.id)) return;
+      if (!fitsSlots(takenSlots, item.category)) return;
+      used.add(item.id);
+      takenSlots.push(slotOf(item.category));
+      parts.push(item);
     };
 
     // Seed the outfit with a chosen garment, rotating through them across variants.

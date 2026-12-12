@@ -26,6 +26,7 @@ import { wardrobeService } from '@/services/wardrobe.service';
 import { queryKeys } from '@/lib/query-keys';
 import type { Outfit, OutfitPreferences, OutfitRecommendation } from '@/types';
 import { formatDate } from '@/lib/utils';
+import { SLOT_LABELS, slotOf } from '@/lib/outfit-slots';
 
 interface LocationState {
   recommendation?: OutfitRecommendation;
@@ -124,6 +125,19 @@ export default function OutfitDetailPage() {
   const isRecommendation = Boolean(localRecommendation);
   const includesPreview = Boolean(outfit?.itemIds.some((id) => id.startsWith('pending:')));
   const saveable = isRecommendation && !isSaved && !includesPreview;
+
+  /*
+   * Swapping is a same-slot operation. The dialog used to list the whole wardrobe under a promise of
+   * "this slot", so a pair of trousers could be replaced by a jacket — and the outfit ended up with
+   * two jackets and no bottom half. Only garments that fit the vacated slot are offered.
+   */
+  const replacingItem = replacingId ? itemsById.get(replacingId) : undefined;
+  const replacingSlot = replacingItem ? slotOf(replacingItem.category) : undefined;
+  const swapCandidates = replacingSlot
+    ? wardrobe.filter(
+        (candidate) => !outfit?.itemIds.includes(candidate.id) && slotOf(candidate.category) === replacingSlot,
+      )
+    : [];
 
   const replaceItem = (newItemId: string) => {
     if (!localRecommendation || !replacingId) return;
@@ -307,8 +321,7 @@ export default function OutfitDetailPage() {
         size="lg"
       >
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {wardrobe
-            .filter((item) => !outfit.itemIds.includes(item.id))
+          {swapCandidates
             .map((item) => (
               <button
                 key={item.id}
@@ -324,9 +337,9 @@ export default function OutfitDetailPage() {
               </button>
             ))}
         </div>
-        {wardrobe.filter((item) => !outfit.itemIds.includes(item.id)).length === 0 && (
+        {swapCandidates.length === 0 && (
           <p className="rounded-xl border border-dashed border-line-strong p-5 text-center text-[0.8125rem] text-muted">
-            There are no other items in your wardrobe to swap in.
+            There is no other {replacingSlot ? SLOT_LABELS[replacingSlot] : 'piece'} in your wardrobe to swap in.
           </p>
         )}
       </Modal>

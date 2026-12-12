@@ -17,6 +17,7 @@ import { latency, writeDb } from '@/services/demo/db';
 import { runDemoOutfitRecommendations } from '@/mocks/heuristics';
 import { currentUserId } from '@/services/session';
 import { isPendingItemId } from '@/types';
+import { onePerSlot } from '@/lib/outfit-slots';
 import type {
   ClothingItem,
   Outfit,
@@ -112,7 +113,7 @@ export const outfitService = {
        * leaves out every selected item is never displayed, whatever the backend answered.
        */
       const selected = preferences.itemIds ?? [];
-      const validated = validateRecommendations(response, wardrobe);
+      const validated = validateRecommendations(response, wardrobe, selected);
 
       if (selected.length > 0) {
         const keeps = validated.outfits.filter((outfit) =>
@@ -125,6 +126,7 @@ export const outfitService = {
             outfits: validateRecommendations(
               { outfits: local.outfits, rejectedItemIds: local.rejectedItemIds, source: 'demo' },
               wardrobe,
+              selected,
             ).outfits,
             rejectedItemIds: local.rejectedItemIds,
             source: 'demo',
@@ -141,7 +143,11 @@ export const outfitService = {
     await latency();
     const { outfits, rejectedItemIds } = runDemoOutfitRecommendations(wardrobe, preferences);
     return {
-      outfits: validateRecommendations({ outfits, rejectedItemIds, source: 'demo' }, wardrobe).outfits,
+      outfits: validateRecommendations(
+        { outfits, rejectedItemIds, source: 'demo' },
+        wardrobe,
+        preferences.itemIds ?? [],
+      ).outfits,
       rejectedItemIds,
       source: 'demo',
       engine: 'Sample heuristic recommender — demo data, not a live AI model',
@@ -258,12 +264,21 @@ export const outfitService = {
   },
 };
 
-/** Drops any id the user does not own, and reports what was dropped. */
+/**
+ * Drops any id the user does not own, reports what was dropped, and enforces one garment per body slot.
+ *
+ * The slot repair is deliberately a repair rather than a rejection: a model that returns two pairs
+ * of trousers still returned one usable outfit, so the second bottom half is dropped and the look is
+ * kept. `preferIds` protects a hand-picked garment (or the analysed garment being previewed) from
+ * being the one that loses its slot.
+ */
 function validateRecommendations(
   response: OutfitRecommendationResponse,
   wardrobe: ClothingItem[],
+  preferIds: Iterable<string> = [],
 ): OutfitRecommendationResponse {
   const ownedIds = new Set(wardrobe.map((item) => item.id));
+  const byId = new Map(wardrobe.map((item) => [item.id, item]));
   const rejected = new Set<string>(response.rejectedItemIds ?? []);
 
   const outfits = (response.outfits ?? [])
@@ -273,7 +288,11 @@ function validateRecommendations(
         rejected.add(id);
         return false;
       });
-      return { ...outfit, itemIds: validIds };
+      const items = validIds
+        .map((id) => byId.get(id))
+        .filter((item): item is ClothingItem => Boolean(item));
+      const kept = onePerSlot(items, preferIds).map((item) => item.id);
+      return { ...outfit, itemIds: kept };
     })
     .filter((outfit) => outfit.itemIds.length >= 2);
 

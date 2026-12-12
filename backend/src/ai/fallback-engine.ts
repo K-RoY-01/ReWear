@@ -11,6 +11,7 @@
  * for a manual review when it has nothing to go on.
  */
 import type { AiClothingAnalysis, AiOutfit } from './schemas';
+import { fitsSlots, onePerSlot, slotOf, type OutfitSlot } from './outfit-slots';
 
 const engineLabel = 'Sample heuristic engine — demo data, not a live AI model';
 
@@ -199,16 +200,27 @@ export function runFallbackOutfits(input: FallbackOutfitInput): AiOutfit[] {
 
   if (anchors.length > 0) {
     const fillers = wardrobe.filter((item) => !anchors.some((anchor) => anchor.id === item.id));
+
+    /*
+     * Fill the slots the anchor leaves open — one garment each. The previous version sliced two
+     * neighbouring entries out of a category-filtered pool, so an anchored jacket could be joined by
+     * two pairs of trousers; `fitsSlots` makes that impossible no matter how the wardrobe is ordered.
+     */
     const pickFillers = (anchor: FallbackWardrobeItem, offset: number) => {
-      const complementary = fillers.filter(
-        (item) =>
-          (['Trousers', 'Shoes', 'Bags', 'Accessories', 'Dresses'].includes(item.category) &&
-            !['Trousers', 'Dresses'].includes(anchor.category)) ||
-          (['Tops', 'Shirts', 'Jackets'].includes(item.category) &&
-            ['Trousers', 'Dresses'].includes(anchor.category)),
-      );
-      const pool = complementary.length >= 1 ? complementary : fillers;
-      return [anchor, ...pool.slice(offset, offset + 2)];
+      const preferred = ['Shoes', 'Trousers', 'Tops', 'Shirts', 'Jackets', 'Bags', 'Accessories', 'Dresses'];
+      const taken: OutfitSlot[] = [slotOf(anchor.category)];
+      const chosen: FallbackWardrobeItem[] = [];
+
+      for (const category of preferred) {
+        if (chosen.length >= 2) break;
+        const candidates = fillers.filter((item) => item.category === category && fitsSlots(taken, item.category));
+        if (!candidates.length) continue;
+        const pick = candidates[offset % candidates.length];
+        taken.push(slotOf(pick.category));
+        chosen.push(pick);
+      }
+
+      return [anchor, ...chosen];
     };
 
     return anchors.slice(0, 3).map((anchor, index) => ({
@@ -236,7 +248,8 @@ export function runFallbackOutfits(input: FallbackOutfitInput): AiOutfit[] {
   const occasionValue = input.occasion as AiOutfit['occasion'];
 
   const build = (pool: FallbackWardrobeItem[], name: string, description: string): AiOutfit | null => {
-    const unique = Array.from(new Map(pool.map((item) => [item.id, item])).values());
+    // One per slot, not one per id: two bottoms in one outfit is a mistake, not a bigger outfit.
+    const unique = onePerSlot(Array.from(new Map(pool.map((item) => [item.id, item])).values()));
     if (unique.length < 2) return null;
     return {
       name,

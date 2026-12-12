@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 84 backend integration tests (Supertest + Vitest), 105 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 116 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -309,6 +309,17 @@ avoid) go to `POST /api/ai/recommend-outfits`. The response is validated such th
 every outfit belongs to the requesting user** — the server rejects forged ids and records the request
 in `OutfitRecommendation` as an audit trail. Saving an outfit de-duplicates identical combinations and
 links exactly the owned items.
+
+**One garment per body slot.** A recommendation is a set of pieces worn *together*, so two pairs of
+trousers in one look is not a bigger outfit — it is a mistake. The rule lives in
+`src/lib/outfit-slots.ts` (mirrored on the server as `backend/src/ai/outfit-slots.ts`): each slot —
+top (`Tops`/`Shirts`), bottom (`Trousers`), outer layer (`Jackets`), `Shoes`, `Bags`, `Accessories`,
+`Others` — holds at most one garment, and a `Dresses` item replaces the top and the bottom at once.
+It is enforced in four places: the demo heuristics refuse to add a second piece to a taken slot, the
+response validator repairs a model answer by dropping the duplicate instead of rejecting the look,
+the server gate does the same before it writes the audit row, and the swap picker only offers
+garments that fit the slot being replaced. A hand-picked (or previewed) garment always wins its
+slot, so the repair can never remove the piece the user pointed at.
 
 **Garments that are not in the wardrobe yet.** Analysing a garment does not add it to the wardrobe.
 If the user wants to see what it would look like with the clothes they already own, the analyzer
@@ -628,7 +639,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 105 frontend tests
+npm test                    # 116 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by

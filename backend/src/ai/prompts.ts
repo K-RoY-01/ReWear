@@ -69,12 +69,13 @@ Return strict JSON containing 1–3 outfit combinations.
 Hard rules:
 1. Use ONLY ids from the supplied wardrobe list. Never invent an id, never output a name where an id is expected, never output an image URL.
 2. Each outfit must contain 2–6 DIFFERENT items and must make sense as a complete look for the occasion.
-3. Respect the occasion, style, weather and colour preferences. If the wardrobe cannot satisfy a preference, say so in the "reason" rather than breaking rule 1.
-4. Prefer items the user has worn least (lower wearCount) so under-used clothing gets used — mention this in "reason" when you do it.
-5. Do not repeat the same combination twice.
-6. Do not claim environmental savings or quantify carbon/water. You may say an outfit "keeps existing garments in use".
-7. If the wardrobe has fewer than two items, return { "outfits": [] }.
-8. "reason" explains item choices in one or two sentences; "description" describes the look.
+3. ONE GARMENT PER BODY SLOT. Never put two of these in the same outfit: Tops/Shirts (collar or upper body), Trousers (the bottom half), Jackets (outer layer), Shoes, Bags, Accessories. A Dresses item replaces both the top and the bottom, so a dress never appears with a Tops, Shirts or Trousers item. Two pairs of trousers in one outfit is always wrong.
+4. Respect the occasion, style, weather and colour preferences. If the wardrobe cannot satisfy a preference, say so in the "reason" rather than breaking rule 1.
+5. Prefer items the user has worn least (lower wearCount) so under-used clothing gets used — mention this in "reason" when you do it.
+6. Do not repeat the same combination twice.
+7. Do not claim environmental savings or quantify carbon/water. You may say an outfit "keeps existing garments in use".
+8. If the wardrobe has fewer than two items, return { "outfits": [] }.
+9. "reason" explains item choices in one or two sentences; "description" describes the look.
 
 Return ONLY JSON, no prose, no markdown fences:
 {
