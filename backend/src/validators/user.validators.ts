@@ -3,6 +3,19 @@ import { CATEGORIES, STYLES } from '../ai/schemas';
 
 export const updateProfileSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  /*
+   * Email was missing from this schema, and zod strips unknown keys — so the field arrived, was
+   * silently dropped, and the API answered 200 with the old address. Lower-cased here because the
+   * column is unique and logins compare exact strings.
+   */
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(5, 'Enter a valid email address.')
+    .max(160)
+    .email('Enter a valid email address.')
+    .optional(),
   location: z.string().trim().max(120).optional(),
   bio: z.string().trim().max(500).optional(),
   avatarUrl: z.string().min(1).optional(),

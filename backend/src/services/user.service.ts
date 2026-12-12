@@ -1,5 +1,5 @@
 import { prisma } from '../config/prisma';
-import { notFound } from '../utils/errors';
+import { conflict, notFound } from '../utils/errors';
 import { serializeUser } from '../utils/serializers';
 import { categoryMap, stylePreferenceMap } from '../utils/enums';
 import type { User } from '../types/api';
@@ -12,6 +12,8 @@ export async function getProfile(userId: string): Promise<User> {
 
 export interface ProfilePatch {
   name?: string;
+  /** Changing this changes how the account signs in, so it is uniqueness-checked below. */
+  email?: string;
   location?: string;
   bio?: string;
   avatarUrl?: string;
@@ -27,10 +29,27 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
     if (!asset) throw notFound('Upload that image through ReWear first.');
   }
 
+  /*
+   * An email identifies the account: two rows with the same address would make login a coin toss and
+   * break the unique constraint with a 500. Checked case-insensitively because that is how logins
+   * compare, and because `Normalise@Example.com` must not slip past `normalise@example.com`.
+   */
+  const email = patch.email?.trim().toLowerCase();
+  if (email) {
+    const taken = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' }, id: { not: userId } },
+      select: { id: true },
+    });
+    if (taken) {
+      throw conflict('That email address already belongs to another ReWear account.');
+    }
+  }
+
   const user = await prisma.user.update({
     where: { id: userId },
     data: {
       ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+      ...(email ? { email } : {}),
       ...(patch.location !== undefined ? { location: patch.location.trim() } : {}),
       ...(patch.bio !== undefined ? { bio: patch.bio.trim() || null } : {}),
       ...(patch.avatarUrl !== undefined ? { avatarUrl: patch.avatarUrl } : {}),

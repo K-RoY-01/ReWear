@@ -20,7 +20,24 @@ export const userService = {
     return writeDb((db) => {
       const user = db.users.find((entry) => entry.id === currentUserId());
       if (!user) throw new Error('Your profile could not be found.');
-      Object.assign(user, patch);
+
+      /*
+       * Demo mode used to save the email while the API silently dropped it, so the two modes
+       * disagreed about what a "saved" profile means. These are now the same rules: lower-cased, and
+       * unique across accounts — an email is how the account signs in.
+       */
+      const email = patch.email?.trim().toLowerCase();
+      if (email) {
+        if (!email.includes('@') || email.length < 5) {
+          throw new Error('Enter a valid email address.');
+        }
+        const taken = db.users.find(
+          (entry) => entry.id !== user.id && entry.email.toLowerCase() === email,
+        );
+        if (taken) throw new Error('That email address already belongs to another ReWear account.');
+      }
+
+      Object.assign(user, { ...patch, ...(email ? { email } : {}) });
       return { ...user };
     });
   },

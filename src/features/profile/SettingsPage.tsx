@@ -115,7 +115,15 @@ export default function SettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ['profile'] });
       success('Profile saved', 'Your details have been updated.');
     },
-    onError: () => toastError('Could not save your profile', 'Please try again.'),
+    /*
+     * The old handler replaced every reason with "Please try again." — so an email the server refused
+     * looked exactly like a field that was saved and then reverted.
+     */
+    onError: (error) =>
+      toastError(
+        'Could not save your profile',
+        error instanceof Error && error.message ? error.message : 'Please try again.',
+      ),
   });
 
   const preferencesMutation = useMutation({
