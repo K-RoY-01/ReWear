@@ -31,7 +31,7 @@ create; and no AI output is shown without a label saying where it came from. The
 intentions — they are enforced in code and covered by tests.
 
 Current state: **0 TypeScript errors** on both applications, **85 automated tests passing**
-(67 backend integration, 18 frontend), a clean production build, and a browser sweep of all 18 routes
+(84 backend integration, 18 frontend), a clean production build, and a browser sweep of all 18 routes
 with **zero console errors, zero failed requests and zero broken images**.
 
 ---

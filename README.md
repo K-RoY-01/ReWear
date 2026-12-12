@@ -1,5 +1,10 @@
 # ReWear — AI-Assisted Circular Fashion Platform
 
+[![CI](https://github.com/KANTA-01/ReWear/actions/workflows/ci.yml/badge.svg)](https://github.com/KANTA-01/ReWear/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/KANTA-01/ReWear/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/KANTA-01/ReWear/actions/workflows/deploy-pages.yml)
+
+> **Documentation:** [index of all documents](docs/README.md) · [requirements specification](docs/srs/ReWear-SRS.docx) · [testing](docs/TESTING.md) · [weekly updates](docs/weekly/README.md) · [repository guide](docs/GITHUB-SUBMISSION-GUIDE.md)
+
 A full-stack application that helps people get more wear out of the clothes they already own. It
 combines an AI-assisted clothing lifecycle analyzer, an AI-assisted outfit recommender, a circular
 marketplace (exchange / donation / resale / repair) and a transparent sustainability dashboard.
@@ -47,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 67 backend integration tests (Supertest + Vitest), 18 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 18 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -610,7 +615,7 @@ clean demo.
 ## 16. Testing
 
 ```bash
-cd backend && npm test      # 60 integration tests
+cd backend && npm test      # 84 integration tests
 npm test                    # 18 frontend tests
 ```
 
@@ -628,6 +633,10 @@ database.
 | `sustainability.test.ts` (9) | Zero-state is zero, **no environmental quantities**, published formula and disclaimer, deterministic scoring, caps, per-user isolation, achievements |
 | `notifications.test.ts` (3) | Unread counts, read/read-all, cross-user isolation, notification produced by a real request |
 | `uploads.test.ts` (4) | Auth required, origin-relative URLs, wrong type rejected `415`, oversize rejected `413` |
+| `google-auth.test.ts` (13) | OAuth start and callback, state and PKCE verification, account linking rules, unverified email refused |
+| `google-callback.test.ts` (4) | Callback error paths and the redirect contract |
+| `provider-image.test.ts` (5) | Image payload construction for the AI provider |
+| `ai-provider-failure.test.ts` (2) | Timeout, provider error, and labelled-fallback behaviour |
 | `journey.test.ts` (3) | The whole arc — photo → analysis → item → wear → outfit → listing → request → exchange → dashboard — asserting the exact score (15+2+2+1 = 20), plus the OpenAPI contract and error envelope |
 
 Frontend tests cover the API client (envelope unwrapping, credentials, error mapping, bearer fallback,
@@ -745,7 +754,7 @@ Current integration status is reported by `GET /api/health`, which returns `data
 | `tsc --noEmit` (frontend + backend) | 0 errors |
 | `npm run build` (frontend) | Clean production build |
 | OpenAI integration | Key validates (96 models visible); live call reaches the provider, image inlined correctly |
-| Backend test suite | 67/67 passing |
+| Backend test suite | 84/84 passing |
 | Frontend test suite | 18/18 passing |
 | Route sweep (18 routes, Playwright) | 0 console errors, 0 failed requests, 0 broken images |
 | Cross-user flow through the UI | Request sent as Maya → accepted as Ayesha → transaction created → completed → ledger and score updated |
