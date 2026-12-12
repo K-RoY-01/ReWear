@@ -44,10 +44,26 @@ async function withOneRetry<T>(label: string, run: () => Promise<T>): Promise<T>
     return await run();
   } catch (error) {
     if (!isRetryableProviderError(error)) throw error;
-    logger.warn({ err: error }, `${label}: provider asked us to retry; waiting ${RETRY_DELAY_MS}ms`);
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    const waitMs = retryDelayFrom(error);
+    logger.warn({ err: error, waitMs }, `${label}: provider asked us to retry; waiting ${waitMs}ms`);
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
     return run();
   }
+}
+
+/**
+ * Prefers the provider's own `Retry-After` over our guess — but never waits so long that the browser
+ * gives up first. The client budget is 60 s, so a few seconds is the most that can safely be spent.
+ */
+const MAX_RETRY_WAIT_MS = 4_000;
+
+function retryDelayFrom(error: unknown): number {
+  const headers = (error as { headers?: { get?: (key: string) => string | null } })?.headers;
+  const retryAfter = Number(headers?.get?.('retry-after'));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter * 1000, MAX_RETRY_WAIT_MS);
+  }
+  return RETRY_DELAY_MS;
 }
 
 export interface VisionRequest {
@@ -107,6 +123,24 @@ export async function requestVisionCompletion(input: VisionRequest): Promise<str
 }
 
 /**
+ * A 429 means two very different things on a free tier, and the user needs to know which:
+ * a per-minute limit clears in a minute, a daily allowance does not clear until the provider resets.
+ * The provider's own wording is quoted (trimmed) so nobody has to guess.
+ */
+function describeRateLimit(providerError: {
+  error?: { message?: string; code?: string };
+  message?: string;
+}): string {
+  const raw = String(providerError?.error?.message ?? providerError?.message ?? '').trim();
+  const haystack = `${raw} ${providerError?.error?.code ?? ''}`;
+  const scope = /per\s*day|daily|PER_DAY|free_tier_requests/i.test(haystack)
+    ? 'the daily free-tier allowance is used up, so it will not clear until the provider resets'
+    : 'the per-minute free-tier limit is in effect, so waiting about a minute is usually enough';
+  const quoted = raw ? ` Provider said: ${raw.slice(0, 220)}` : '';
+  return `The AI service is rate limited — ${scope}.${quoted}`;
+}
+
+/**
  * Turns a provider SDK error into an error the API can return honestly.
  *
  * The important distinction is between "try again later" and "this will never
@@ -141,7 +175,7 @@ function translateProviderError(error: unknown, options: { imageRelated?: boolea
   }
 
   if (status === 429) {
-    return aiUnavailable('The AI service is rate limited right now. Please try again shortly.');
+    return aiUnavailable(describeRateLimit(providerError));
   }
 
   if (status === 400 && options.imageRelated) {
