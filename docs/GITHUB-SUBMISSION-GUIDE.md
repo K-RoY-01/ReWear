@@ -4,7 +4,7 @@ How the three items your faculty listed are satisfied in this repository, in the
 done. Every command is written for **cmd** on your machine, one command per block — paste one line,
 press Enter, wait for the prompt to come back, then paste the next.
 
-Repository: `https://github.com/KANTA-01/ReWear.git`
+Repository: `https://github.com/K-RoY-01/ReWear.git`
 Local working copy: `C:\Users\siman\Downloads\ReWear\rewear`
 
 ---
@@ -22,7 +22,7 @@ I inspected the GitHub repository before writing this. This is what it contains:
 | Pull requests | **0** | Review trail |
 | Actions runs | **None** — no `.github/workflows` present | Tests run and pass on GitHub |
 | Releases / tags | 0 | optional |
-| Contributors | 1 (`KANTA-01`) | Contribution history |
+| Contributors | 1 (`K-RoY-01`) | Contribution history |
 
 So the position is simple and slightly urgent: **the project exists on your computer and almost
 nothing of it exists on GitHub.** All three criteria are currently unmet, and none of them can be met
@@ -57,11 +57,11 @@ cd /d C:\Users\siman\Downloads\ReWear\rewear
 ```
 
 ```
-git config user.name "KANTA-01"
+git config user.name "K-RoY-01"
 ```
 
 ```
-git config user.email "350631528+KANTA-01@users.noreply.github.com"
+git config user.email "350631528+K-RoY-01@users.noreply.github.com"
 ```
 
 That address is the GitHub *no-reply* address for your account (your numeric id is in your avatar
@@ -120,13 +120,13 @@ The remote already has one commit, so this push must replace it. Your local hist
 history; the remote stub is not.
 
 ```
-git remote add origin https://github.com/KANTA-01/ReWear.git
+git remote add origin https://github.com/K-RoY-01/ReWear.git
 ```
 
 If that reports *remote origin already exists*, run this instead:
 
 ```
-git remote set-url origin https://github.com/KANTA-01/ReWear.git
+git remote set-url origin https://github.com/K-RoY-01/ReWear.git
 ```
 
 ```
@@ -137,7 +137,7 @@ git branch -M main
 git push -u origin main --force
 ```
 
-**Authentication.** A browser window opens (Git Credential Manager) — sign in as `KANTA-01` and
+**Authentication.** A browser window opens (Git Credential Manager) — sign in as `K-RoY-01` and
 approve. If it instead asks for a username and password in the terminal, the password field needs a
 Personal Access Token: GitHub → *Settings → Developer settings → Personal access tokens → Tokens
 (classic) → Generate new token*, scope **`repo`**, then paste the token as the password. You only do
@@ -148,7 +148,7 @@ normal, non-destructive pushing.
 
 ### 2.1 Verify — this is the part people skip
 
-Open `https://github.com/KANTA-01/ReWear` and confirm:
+Open `https://github.com/K-RoY-01/ReWear` and confirm:
 
 - [ ] The file list shows `backend/`, `src/`, `docs/`, `.github/`, `README.md`, `CONTRIBUTING.md`.
 - [ ] **Insights → Contributors** shows you, with ~21 commits spread over dates.
@@ -363,7 +363,7 @@ Four things make that evidence easy to find:
 1. **The badge** at the top of `README.md` mirrors the state of `main` and links to the runs.
 2. **`docs/TESTING.md`** lists all 102 tests by file and by area, how to run them, and what CI does
    with them — so the suite can be assessed without reading source.
-3. **The Actions tab** keeps every run: `https://github.com/KANTA-01/ReWear/actions`. Each run expands
+3. **The Actions tab** keeps every run: `https://github.com/K-RoY-01/ReWear/actions`. Each run expands
    to per-step output, and the *Tests* step prints Vitest's per-file results.
 4. **Pull requests** show the same checks before merge, which is what "testing integrated into the
    workflow" means in practice.
@@ -474,7 +474,7 @@ Merge, create the issue, done. Ten minutes.
 Worth knowing, because it is where the effort should go:
 
 1. `README.md` — reads the badge (green?) and the first screen of content.
-2. **Commits** — `https://github.com/KANTA-01/ReWear/commits/main` — are messages meaningful, are
+2. **Commits** — `https://github.com/K-RoY-01/ReWear/commits/main` — are messages meaningful, are
    dates spread out, is `main` green?
 3. **Actions** — do the tests actually run, and do they pass?
 4. **Pull requests** — is there a review trail with descriptions?

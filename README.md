@@ -1,7 +1,7 @@
 # ReWear — AI-Assisted Circular Fashion Platform
 
-[![CI](https://github.com/KANTA-01/ReWear/actions/workflows/ci.yml/badge.svg)](https://github.com/KANTA-01/ReWear/actions/workflows/ci.yml)
-[![Deploy to GitHub Pages](https://github.com/KANTA-01/ReWear/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/KANTA-01/ReWear/actions/workflows/deploy-pages.yml)
+[![CI](https://github.com/K-RoY-01/ReWear/actions/workflows/ci.yml/badge.svg)](https://github.com/K-RoY-01/ReWear/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/K-RoY-01/ReWear/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/K-RoY-01/ReWear/actions/workflows/deploy-pages.yml)
 
 > **Documentation:** [index of all documents](docs/README.md) · [requirements specification](docs/srs/ReWear-SRS.docx) · [testing](docs/TESTING.md) · [weekly updates](docs/weekly/README.md) · [repository guide](docs/GITHUB-SUBMISSION-GUIDE.md)
 

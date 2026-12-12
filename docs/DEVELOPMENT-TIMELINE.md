@@ -4,7 +4,7 @@
 
 A dated record of the work that produced ReWear, reconstructed from the commit log of the development
 copy of the repository. It exists because version control was adopted late: the project was built in a
-working folder and published to GitHub only in December, so `github.com/KANTA-01/ReWear` contains no
+working folder and published to GitHub only in December, so `github.com/K-RoY-01/ReWear` contains no
 history before that date.
 
 **26 recorded work items across 6 distinct days, 5 November to 8 December 2026.**

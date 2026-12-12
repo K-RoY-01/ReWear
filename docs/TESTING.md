@@ -62,7 +62,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 
 ## Reading the evidence
 
-- **Actions tab** — `https://github.com/KANTA-01/ReWear/actions` lists every run, per commit and per
+- **Actions tab** — `https://github.com/K-RoY-01/ReWear/actions` lists every run, per commit and per
   pull request, with per-test output available under the *Tests* step.
 - **Commit list** — every commit on `main` shows the CI status next to its message; every pull request
   shows the same checks before it can be merged.
