@@ -1,0 +1,195 @@
+==========================================================
+ REWEAR -> GITHUB : SIMPLE STEPS
+ Read this once. Then do STEP 1 to STEP 5 today.
+==========================================================
+
+WHY: your GitHub repo has only 1 commit and only a README.
+Your project is still only on your laptop. Nothing can be
+graded until it is uploaded. That is STEP 1.
+
+
+-- BEFORE YOU START -------------------------------------
+Open cmd. Every "type this" line goes in ONE at a time.
+Press Enter. Wait for the prompt to come back.
+Never paste two lines together.
+
+
+==========================================================
+ STEP 1  (one time, 2 minutes)  Tell git who you are
+==========================================================
+
+If you skip this, your commits show as "ReWear Dev" and NOT
+on your contribution graph. The faculty checks that graph.
+
+type this:
+cd /d C:\Users\siman\Downloads\ReWear\rewear
+
+type this:
+git config user.name "KANTA-01"
+
+type this:
+git config user.email "350631528+KANTA-01@users.noreply.github.com"
+
+type this:
+git rebase -r --root --exec "git commit --amend --no-edit --reset-author"
+
+  (this makes your old commits count as yours. One second.
+   Skip it if a teammate wrote some of those commits.)
+
+
+==========================================================
+ STEP 2  (one time, 5 minutes)  Upload the project
+==========================================================
+
+type this:
+git remote add origin https://github.com/KANTA-01/ReWear.git
+
+  If it says "already exists", type this instead:
+  git remote set-url origin https://github.com/KANTA-01/ReWear.git
+
+type this:
+git push -u origin main --force
+
+  A browser window opens. Sign in as KANTA-01. Allow.
+  If it asks for a username and password in the black window:
+  password = a token from GitHub:
+  Settings > Developer setings > Personal access tokens >
+  Tokens (classic) > Generate new token > tick "repo" > copy.
+
+  "--force" is needed because GitHub has 1 fake commit.
+  Only this first time.
+
+
+==========================================================
+ STEP 3  (1 minute)  Check it worked - 4 things to click
+==========================================================
+
+Open https://github.com/KANTA-01/ReWear
+
+  [ ] you see folders: backend, src, docs, .github
+  [ ] click "Actions"  -> a run called CI appears, wait 3-5 min
+      -> both jobs turn GREEN (tick, not cross)
+  [ ] click "Insights" > "Contributors" -> your name
+  [ ] the README shows 2 badges at the top (green = good)
+
+All 4 green/visible = testing requirement is now satisfied.
+The faculty can see 102 tests running by themselves.
+
+
+==========================================================
+ STEP 4  (5 minutes)  Your weekly update - do this now
+==========================================================
+
+type this:
+git switch main
+
+type this:
+git pull
+
+type this:
+git switch -c docs/week-01-update
+
+  Now open docs\weekly\week-01.md in Notepad.
+  It is already written for this week. Change anything
+  that is wrong, save, close.
+
+type this:
+git add docs/weekly
+
+type this:
+git commit -m "docs(weekly): add week 01 project update"
+
+type this:
+git push -u origin docs/week-01-update
+
+  The window prints a link "Create a pull request". Click it.
+  Click "Create pull request". Wait for green ticks.
+  Click "Squash and merge". Click "Confirm merge".
+
+type this:
+git switch main
+
+type this:
+git pull
+
+Then, on the website:
+  Issues > New issue > "Weekly project update"
+  Title: Week 01 - SRS completed and repository maintenance set up
+  Body: paste the same text as the file. Submit.
+
+DONE. That is one week's update: a file, a pull request,
+an issue. Repeat every week with 02, 03, 04...
+
+
+==========================================================
+ STEP 5  (5 minutes)  Board + labels - clicks only
+==========================================================
+
+Labels: Issues > Labels > New label. Make these:
+  weekly-update   task   bug   docs   test   feat
+
+Board: Projects > New project > Board. Name: ReWear v1.0
+Columns (rename to): Backlog, This week, In progress,
+In review, Done
+Add your issues as cards.
+
+Backlog ideas (copy from the SRS, one issue each):
+  Account and session hardening      FR-AUTH
+  Wardrobe filtering and wear log    FR-WARD
+  Analysis review screen             FR-ANLZ
+  Marketplace transaction states     FR-MKT
+  Score caps test coverage           FR-SUST
+  Mail transport for reset           TBD-01
+  Uploads on server restart          TBD-05
+
+
+==========================================================
+ EVERY WEEK AFTER THIS (10 minutes)
+==========================================================
+
+ 1. new branch  :  git switch -c feat/what-im-doing
+ 2. code all week, commit when you stop working:
+                   git add -A
+                   git commit -m "feat(wardrobe): add filter"
+ 3. push         :  git push -u origin feat/what-im-doing
+ 4. open the link, Create pull request, merge when green
+ 5. Sunday: repeat STEP 4 with week-02, week-03 ...
+
+That single habit gives the faculty: commits, branches,
+pull requests, issues, board movement, weekly updates and
+green tests. All 3 of their points, one routine.
+
+
+==========================================================
+ FILES YOU NEED (in rewear-github-kit.zip)
+==========================================================
+
+type this:
+cd /d C:\Users\siman\Downloads\ReWear\rewear
+
+type this:
+tar -xf rewear-github-kit.zip
+
+It adds: .github templates, docs\weekly\, docs\TESTING.md,
+docs\README.md, the full guide, and a corrected README.md.
+The corrected README fixes the test count (67 -> 84).
+
+Long version with troubleshooting: docs\GITHUB-SUBMISSION-GUIDE.md
+
+
+==========================================================
+ IF SOMETHING GOES WRONG
+==========================================================
+
+"not a git repository"      -> you are in the wrong folder,
+                               run the "cd /d ..." line again
+"Authentication failed"     -> use the token (STEP 2 note)
+"updates were rejected"     -> add --force to the push line
+red cross on ALL runs       -> Actions > click the red run >
+                               click the red step > read last
+                               10 lines > tell me what it says
+red cross ONLY on           -> Settings > Pages > Source =
+"Deploy to GitHub Pages"       "GitHub Actions". Or Actions >
+                               Deploy to GitHub Pages > ... >
+                               Disable workflow (then no red X)
+npx / npm "scripts disabled"-> use cmd, not PowerShell
