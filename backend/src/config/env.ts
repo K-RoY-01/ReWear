@@ -33,6 +33,11 @@ const schema = z.object({
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   /**
+   * Point the client at any OpenAI-compatible endpoint (Groq, OpenRouter,
+   * Gemini's compatibility layer, a local Ollama). Unset means api.openai.com.
+   */
+  OPENAI_BASE_URL: z.string().url().optional(),
+  /**
    * Optional path to the built frontend (`dist/`). When it exists, this process
    * serves the SPA and the API from one origin — the deployment shape described
    * in docs/DEPLOYMENT.md, and what makes http://localhost:5000 a complete app.
@@ -127,6 +132,7 @@ export const config = {
   ai: {
     apiKey: env.OPENAI_API_KEY?.trim() ?? '',
     model: env.OPENAI_MODEL,
+    baseUrl: env.OPENAI_BASE_URL ?? null,
     timeoutMs: env.OPENAI_TIMEOUT_MS,
     get enabled() {
       return Boolean(env.OPENAI_API_KEY?.trim());

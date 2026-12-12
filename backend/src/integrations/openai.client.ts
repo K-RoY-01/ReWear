@@ -16,6 +16,12 @@ function getClient(): OpenAI {
   if (!client) {
     client = new OpenAI({
       apiKey: config.ai.apiKey,
+      /*
+       * `baseURL` lets any OpenAI-compatible provider stand in for OpenAI —
+       * Groq, OpenRouter, Gemini's compatibility layer, a local Ollama. Unset
+       * means the SDK's default (api.openai.com).
+       */
+      ...(config.ai.baseUrl ? { baseURL: config.ai.baseUrl } : {}),
       timeout: config.ai.timeoutMs,
       maxRetries: 1,
     });
@@ -52,7 +58,13 @@ export async function requestVisionCompletion(input: VisionRequest): Promise<str
             role: 'user',
             content: [
               { type: 'text', text: input.userPrompt },
-              { type: 'image_url', image_url: { url: input.imageUrl, detail: 'low' } },
+              {
+                type: 'image_url',
+                /* `detail` is OpenAI-specific — other compatible providers reject it. */
+                image_url: config.ai.baseUrl
+                  ? { url: input.imageUrl }
+                  : { url: input.imageUrl, detail: 'low' as const },
+              },
             ],
           },
         ],

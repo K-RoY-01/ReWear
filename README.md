@@ -479,6 +479,16 @@ labelled local fallback* — is implemented twice, once for each integration.
 `OPENAI_MODEL`. Output is parsed by `clothingAnalysisSchema` / `outfitResponseSchema` before use;
 invalid output becomes `AI_INVALID_RESPONSE`.
 
+**Any OpenAI-compatible provider works.** Set `OPENAI_BASE_URL` and the same client talks to Groq,
+OpenRouter, Gemini's compatibility layer or a local Ollama — no code change, no paid account. Use
+`OPENAI_MODEL` for the model name and put the provider's key in `OPENAI_API_KEY`.
+
+```ini
+# Groq (free tier, fast)
+OPENAI_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_MODEL=llama-4-scout-17b-16e-instruct
+```
+
 Two details matter in practice:
 
 - **Self-hosted images are inlined.** The provider cannot fetch `http://localhost:5000/uploads/...`,
