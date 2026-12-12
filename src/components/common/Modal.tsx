@@ -55,19 +55,42 @@ export function Modal({
     };
   }, [open]);
 
-  // Move focus in, trap tab, restore on close.
+  /*
+   * The keydown handler reads the latest close behaviour through a ref.
+   *
+   * It used to be an effect dependency, and every caller passes `onClose={() => setOpen(false)}` —
+   * a new function on every render. So each keystroke in a dialog field re-ran the whole focus
+   * effect: it re-focused the first focusable element in the panel (the close button) and pulled the
+   * caret out of the field being typed into. One letter, one lost cursor.
+   */
+  const closeRef = useRef(handleClose);
+  useEffect(() => {
+    closeRef.current = handleClose;
+  }, [handleClose]);
+
+  // Move focus in, trap tab, restore on close. Runs when the dialog opens, not on every render.
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+
+    /*
+     * Prefer the first real field over the first focusable element: opening "Edit item" should put
+     * the caret in the item name, not on the close button.
+     */
     const focusTarget =
-      initialFocusRef?.current ?? panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
+      initialFocusRef?.current ??
+      panel?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      ) ??
+      panel?.querySelector<HTMLElement>(FOCUSABLE) ??
+      panel;
     requestAnimationFrame(() => focusTarget?.focus());
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        handleClose();
+        closeRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -91,7 +114,7 @@ export function Modal({
       document.removeEventListener('keydown', onKeyDown);
       previous?.focus?.();
     };
-  }, [open, handleClose, initialFocusRef]);
+  }, [open, initialFocusRef]);
 
   if (!open) return null;
 

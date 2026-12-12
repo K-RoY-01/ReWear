@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 84 backend integration tests (Supertest + Vitest), 116 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 120 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -639,7 +639,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 116 frontend tests
+npm test                    # 120 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by

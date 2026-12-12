@@ -9,8 +9,8 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 23 | 116 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **34** | **193** | | |
+| Frontend unit and component tests | 24 | 120 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **35** | **197** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -113,6 +113,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `outfit-pending-item.test.ts` | 6 | A garment that was analysed but never saved can be styled against the wardrobe, is never written to it, and blocks saving the look |
 | `outfit-one-per-slot.test.ts` | 7 | No outfit repeats a body slot: one bottom, one top, a dress instead of both, and a hand-picked garment keeps its slot |
 | `outfit-api-slot-repair.test.ts` | 4 | A live-model outfit with two pairs of trousers is repaired, not shown, and the user's own choice wins the slot |
+| `modal-focus.test.tsx` | 4 | Typing in a dialog never moves the caret, whatever the parent re-renders; Escape closes and focus is restored |
 | `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when it is delivered, and cancelling re-lists the item |
 
 ## What is not covered by automation
