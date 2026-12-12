@@ -416,9 +416,29 @@ function migrate(database) {
     );
   }
 
+  /*
+   * Show the head of the output as well as the tail. Prisma puts the actual cause in the first
+   * lines ("Error code: P1012", "the URL must start with the protocol postgresql://"), while the
+   * tail only carries the version banner — printing the tail alone hid the reason entirely.
+   */
+  const lines = output.split('\n').map((line) => line.trimEnd()).filter(Boolean);
+  const head = lines.slice(0, 6);
+  const tail = lines.slice(-3);
+  const hints = [];
+  if (/P1012|getConfig|Validation Error|must start with the protocol/i.test(output)) {
+    hints.push(
+      'The connection string Prisma received is not a valid URL. Open backend\\.env and check the',
+      'DATABASE_URL line: one line, no quotes, no spaces, and any of @ # : / in the password',
+      'percent-encoded (@ = %40, # = %23, : = %3A, / = %2F).',
+    );
+  } else if (/P1000|authentication failed/i.test(output)) {
+    hints.push('PostgreSQL rejected the password. Re-run with --database-url to correct it.');
+  } else if (/P1013|invalid port/i.test(output)) {
+    hints.push('Port 5432 is wrong or PostgreSQL is listening elsewhere. Check the DATABASE_URL host/port.');
+  }
   throw new SetupError(
     'Migrations failed.',
-    output.split('\n').slice(-6).join('\n'),
+    [...head, ...(tail.length && lines.length > head.length ? ['…'] : []), ...tail, ...(hints.length ? ['', ...hints] : [])].join('\n'),
   );
 }
 
