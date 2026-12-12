@@ -9,7 +9,7 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 21 | 104 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| Frontend unit and component tests | 21 | 105 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
 | **Total** | **32** | **182** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
@@ -34,6 +34,16 @@ Useful variants: `npm run test:watch` while developing, `npm run test:coverage` 
 report, and `npx vitest run tests/auth.test.ts` to run a single file. On Windows PowerShell,
 `npx` may be blocked by the script-execution policy — use cmd, or call
 `./node_modules/.bin/vitest` directly.
+
+The frontend suite is **timezone-independent** — it passes in UTC, in Dhaka (+06:00) and in any
+negative offset. Assertions about month buckets build their dates from local parts, because "which
+month was this?" is a local question: an action logged at 00:30 on 1 February belongs to February even
+though UTC still says 31 January. To confirm on your own machine:
+
+```
+set TZ=Asia/Dhaka && npm test     (Windows cmd)
+TZ=Asia/Dhaka npm test            (macOS / Linux)
+```
 
 The backend suite expects the environment variables `TEST_DATABASE_URL` and `AUTH_SECRET`, and applies
 the Prisma migrations to the test database in its global setup, so a fresh database is created from
@@ -84,7 +94,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `validation.test.ts` | 9 | Form validation schemas, including the analyzer review regression |
 | `api-client.test.ts` | 8 | Request wrapping, error mapping, session recovery, AI request budget |
 | `login-page.test.tsx` | 6 | Sign-in form behaviour and accessibility labels |
-| `month-labels.test.ts` | 3 | Month labels carry the full year; demo and API formats match |
+| `month-labels.test.ts` | 4 | Month labels carry the full year; a date keys to its own **local** month, whatever the runner's timezone |
 | `remember-me.test.ts` | 5 | "Remember me" chooses localStorage or sessionStorage; sign-out clears both |
 | `tailwind-spacing.test.ts` | 1 | No fractional height/width class that Tailwind 3 silently drops |
 | `listing-form-link.test.tsx` | 4 | The wardrobe-item picker is a live choice, sends the link, and degrades honestly |

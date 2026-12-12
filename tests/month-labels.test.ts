@@ -23,8 +23,19 @@ describe('month labels', () => {
     expect(months.map((m) => m.key)).toEqual([...months.map((m) => m.key)].sort());
   });
 
-  it('keys an activity date to its own month', () => {
-    expect(monthKey('2026-12-09T10:00:00.000Z')).toBe('2026-12');
-    expect(monthKey('2026-01-31T23:00:00.000Z')).toBe('2026-01');
+  /*
+   * Months are a local question: an action logged at 00:30 on 1 February belongs to February, even
+   * though UTC still says 31 January. The dates below are built from LOCAL parts on purpose — a raw
+   * UTC string like '2026-01-31T23:00:00.000Z' is February in Dhaka (+06:00) and January in London,
+   * so asserting on one would pass on a CI box in UTC and fail on a developer's machine.
+   */
+  it('keys an activity date to the month it falls in locally', () => {
+    expect(monthKey(new Date(2026, 11, 9, 10, 0).toISOString())).toBe('2026-12');
+    expect(monthKey(new Date(2026, 0, 31, 23, 0).toISOString())).toBe('2026-01');
+  });
+
+  it('counts a just-after-midnight action in the new month, not in the previous one', () => {
+    const afterMidnight = new Date(2026, 1, 1, 0, 30); // 00:30 local, 1 February
+    expect(monthKey(afterMidnight.toISOString())).toBe('2026-02');
   });
 });
