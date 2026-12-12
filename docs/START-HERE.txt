@@ -8,6 +8,18 @@ Your project is still only on your laptop. Nothing can be
 graded until it is uploaded. That is STEP 1.
 
 
+-- IF `git log` SAYS "not a git repository" --------------
+Your folder has never been a Git repository. Start one first:
+
+  git init
+  git add -A
+  git commit -m "chore: import ReWear v1.0 source, tests and documentation"
+  git branch -M main
+
+Then continue with STEP 1 below. Check your PC clock first:
+commit dates come from your own computer.
+
+
 -- BEFORE YOU START -------------------------------------
 Open cmd. Every "type this" line goes in ONE at a time.
 Press Enter. Wait for the prompt to come back.

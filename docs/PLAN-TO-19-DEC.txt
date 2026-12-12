@@ -7,6 +7,29 @@ Read the first box, then follow the weeks.
 
 
 ==========================================================
+ READ THIS FIRST IF `git log` SAYS "not a git repository"
+==========================================================
+
+That error means the folder on your PC has NEVER been a Git
+repository. There is no history to publish, no dates to show,
+and nothing to reveal - version control starts the day you run
+`git init`.
+
+The earlier note about commits dated 5-30 November describes
+the development copy, not your Downloads folder. Yours has no
+.git folder at all, so treat your history as beginning today.
+
+Fix it with WEEK 0 below, then use the COMPRESSED PLAN at the
+end of this file if the showcase is 11 days away rather than
+6 weeks.
+
+CHECK YOUR PC CLOCK BEFORE YOUR FIRST COMMIT. Commit dates are
+taken from your computer, not from GitHub. Your taskbar read
+08-12-2026 22:34; if that is wrong, every commit you make now
+is dated in the future and looks wrong on the graph, forever.
+Windows: Settings > Time & language > Date & time > Sync now.
+
+==========================================================
  FIRST: THE COMMIT-DATE QUESTION
 ==========================================================
 
@@ -317,3 +340,46 @@ git filter-branch -f --env-filter "if [ \"\$GIT_AUTHOR_DATE\" \> \"2026-12-01\" 
 
 branch -> commit each session -> push -> pull request ->
 merge -> weekly update file -> issue -> next week.
+
+
+==========================================================
+ COMPRESSED PLAN: 8 DEC -> 19 DEC  (11 days)
+==========================================================
+
+If the showcase is 19 December and today is 8 December, do
+not pretend an 11-day sprint is six weekly reports. Submit
+five dated updates plus a final summary, and say so.
+
+  Tue 8   git init + first push (WEEK 0) - labels, board,
+          7 backlog issues, update-01 (today's work)
+  Wed 9   branch + 2 marketplace transaction tests, PR, merge
+  Thu 10  update-02; docs/TESTING.md counts updated
+  Fri 11  one visible feature + before/after screenshots, PR
+  Sat 12  update-03; a11y pass (labels, focus rings), PR
+  Sun 13  docs freeze: close TBD-05 / TBD-07 in the report
+  Mon 14  update-04; clean-machine rehearsal with the installer
+  Tue 15  fix what the rehearsal broke, PR, merge
+  Wed 16  update-05; screenshot sweep; check Pages demo works
+  Thu 17  export SRS + report to PDF; final README pass
+  Fri 18  tag v1.0.0, draft the release, rehearse the demo twice
+  Sat 19  showcase
+
+Name the files update-01.md ... update-05.md and write the real
+dates inside each one. A marker reads "five updates in eleven
+days, all dated, all with evidence" as an intensive finish. The
+same five files labelled week-01 to week-05 read as invented.
+
+WHAT THIS ADDS UP TO ON THE 19TH
+  11 days of commits  = 40-60 commits if you commit per session
+  5 updates + 1 summary = weekly-report requirement satisfied
+  ~10 merged pull requests + 7 closed issues + a board in use
+  ~15 green CI runs, all timestamped by GitHub itself
+  a tagged release with the SRS, report and installer attached
+
+WHAT IT CANNOT ADD UP TO
+  Two months of history. There is no honest way to create it,
+  and a marker who asks "why did this all arrive in December"
+  is asking a fair question. Answer it in one sentence:
+  "We built the product before we adopted version control. The
+  record from 8 December is complete and verifiable."
+
