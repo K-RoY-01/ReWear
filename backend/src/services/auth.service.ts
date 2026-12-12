@@ -64,6 +64,14 @@ export async function loginUser(
     throw unauthorized('That email and password combination is not correct.');
   }
 
+  // A Google-only account has no hash to compare against. Say so plainly rather
+  // than burning a comparison and reporting a wrong password, which would leave
+  // the user retyping a password that was never set.
+  if (!user.passwordHash) {
+    await burnPasswordCheck(input.password);
+    throw unauthorized('That account signs in with Google. Use "Continue with Google" instead.');
+  }
+
   const valid = await verifyPassword(input.password, user.passwordHash);
   if (!valid) throw unauthorized('That email and password combination is not correct.');
 
@@ -93,6 +101,11 @@ export async function changePassword(
     select: { id: true, passwordHash: true },
   });
   if (!user) throw unauthorized();
+  if (!user.passwordHash) {
+    throw badRequest(
+      'This account signs in with Google, so there is no password to change yet.',
+    );
+  }
 
   const valid = await verifyPassword(currentPassword, user.passwordHash);
   if (!valid) throw badRequest('Your current password is not correct.');

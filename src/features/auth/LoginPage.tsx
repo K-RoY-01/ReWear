@@ -12,7 +12,21 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useDemoMode } from '@/contexts/DemoModeContext';
 import { DEMO_ACCOUNT } from '@/constants/config';
+import { GoogleAuthSection } from './GoogleAuthSection';
 import { AuthError } from '@/services/auth.service';
+
+/**
+ * Reasons the OAuth callback can bounce back with. The callback is a browser
+ * redirect, so the failure has to be explained here rather than in a JSON body.
+ */
+const OAUTH_ERRORS: Record<string, string> = {
+  google_denied: 'Google sign-in was cancelled. You can try again or use your password.',
+  google_expired: 'That Google sign-in took too long and expired. Please try again.',
+  google_state: 'That sign-in attempt could not be verified. Please try again.',
+  google_no_code: 'Google did not return a sign-in code. Please try again.',
+  google_failed: 'We could not complete Google sign-in. Please try again, or use your password.',
+  google_not_configured: 'Google sign-in is not configured on this server.',
+};
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -21,7 +35,10 @@ export default function LoginPage() {
   const { success, error: toastError } = useToast();
   const { isDemo } = useDemoMode();
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(() => {
+    const code = new URLSearchParams(location.search).get('error');
+    return code ? (OAUTH_ERRORS[code] ?? OAUTH_ERRORS.google_failed) : null;
+  });
   const [demoLoading, setDemoLoading] = useState(false);
   // `/forgot-password` redirects here with ?reset=1 so the reset dialog opens.
   const [forgotOpen, setForgotOpen] = useState(
@@ -117,6 +134,8 @@ export default function LoginPage() {
           </p>
         </div>
       )}
+
+      <GoogleAuthSection action="sign in" className="mb-6" />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         {formError && (

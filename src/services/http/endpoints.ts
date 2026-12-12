@@ -7,6 +7,8 @@
  */
 export const endpoints = {
   auth: {
+    providers: '/auth/providers',
+    googleStart: '/auth/google/start',
     register: '/auth/register',
     login: '/auth/login',
     logout: '/auth/logout',

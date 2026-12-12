@@ -53,3 +53,6 @@ test-results/
 
 # Generated single-file distribution (built from the repo, not source)
 ReWear-complete-project.mjs
+
+# locally uploaded/screenshot scratch files (never part of the source)
+uploads/

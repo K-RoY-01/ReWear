@@ -302,8 +302,14 @@ export function Toggle({ checked, onChange, label, description, id, disabled }: 
       >
         <span
           className={cn(
-            'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-editorial',
-            checked ? 'translate-x-[1.375rem]' : 'translate-x-0.5',
+            /*
+             * `left-0.5` anchors the knob explicitly. Without it the knob's
+             * static position is centred by the button's default
+             * `text-align: center`, which adds a phantom 12px offset and pushes
+             * the knob outside the track once the ON transform is applied.
+             */
+            'absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-editorial',
+            checked ? 'translate-x-5' : 'translate-x-0',
           )}
         />
       </button>

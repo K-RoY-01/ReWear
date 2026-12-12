@@ -238,6 +238,8 @@ would otherwise live in application code.
 | `OPENAI_TIMEOUT_MS` | `45000` | Per-request timeout |
 | `AI_FALLBACK_ON_ERROR` | `true` | With a key configured, serve the labelled sample engine when the provider refuses. `false` ⇒ fail loudly. |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | *(empty)* | All three set ⇒ Cloudinary; otherwise local disk |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | *(empty)* | Both set ⇒ "Continue with Google" appears. Empty ⇒ password-only sign-in |
+| `GOOGLE_REDIRECT_URI` | *(derived)* | Override only when the request host is not the registered callback URI |
 | `UPLOAD_MAX_MB` | `6` | |
 | `RATE_LIMIT_WINDOW_MINUTES` | `15` | |
 | `RATE_LIMIT_MAX` | `600` | Whole-API requests per window |
@@ -400,6 +402,36 @@ and the pagination shape in the service layer (`src/lib/api-client.ts`), not at 
 - Login failures return one identical message for "unknown email" and "wrong password", so the
   endpoint cannot be used to enumerate accounts.
 - Credential endpoints are rate-limited separately from the rest of the API.
+
+### Google sign-in (optional)
+
+`GET /api/auth/google/start` begins an OAuth 2.0 authorisation-code flow with **PKCE**; the callback
+finishes by issuing the *same* opaque session cookie the password flow uses, so nothing downstream
+(session resolution, guards, `me`, logout) is aware of which method was used.
+
+How it is hardened:
+
+- **State** round-trips in a short-lived httpOnly cookie and is HMAC-signed with `AUTH_SECRET`.
+  A callback whose state does not match is refused — that is what stops login-CSRF, where an
+  attacker completes a flow the victim never started.
+- **The PKCE verifier never leaves the server**, so an intercepted authorisation code is useless on
+  its own.
+- **`email_verified` is checked explicitly** rather than assumed.
+- **`prompt=select_account`** always shows the account chooser, so a shared laptop does not silently
+  sign the next person in as the last one.
+
+Account rules:
+
+- First Google sign-in **creates** an account with `passwordHash = NULL`.
+- A Google address matching an existing account is **linked** to it — Google has already proven
+  control of the address, which is the same thing the password flow would have checked. Linking is
+  additive: the existing password keeps working.
+- An account already linked to a *different* Google id is **refused**, never silently re-pointed.
+- A Google-only account cannot use the password form. Login says so by name instead of reporting a
+  wrong password, and a password change is refused with an explanation.
+
+Without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` the feature is inert: `/api/auth/providers`
+reports `google: false`, the button does not render, and `/auth/google/start` returns 404.
 
 ---
 
@@ -698,6 +730,10 @@ Current integration status is reported by `GET /api/health`, which returns `data
 ## 21. Verification performed, and known limitations
 
 ### Verified
+
+- Google sign-in: 13 dedicated tests (state/PKCE envelope, tampering, first sign-in, repeat
+  sign-in, email linking, avatar preservation, cross-account refusal, password-path guards) plus a
+  live smoke test of `/auth/google/start` against a dummy client id.
 
 | Check | Result |
 | --- | --- |

@@ -218,7 +218,12 @@ model User {
   id                String   @id @default(cuid())
   name              String
   email             String   @unique
-  passwordHash      String
+  // Null for accounts that only ever sign in with Google. The password
+  // endpoints treat a null hash as "this account has no password" rather than
+  // as an empty one.
+  passwordHash      String?
+  // Google's stable subject id (`sub`), present only for linked accounts.
+  googleId          String?  @unique
   avatarUrl         String?
   avatarPublicId    String?
   location          String   @default("")

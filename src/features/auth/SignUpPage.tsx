@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Check, Eye, EyeOff, Info, Mail, Sparkles, UserRound } from 'lucide-react';
 import { AuthShell } from './AuthShell';
+import { GoogleAuthSection } from './GoogleAuthSection';
 import { Button } from '@/components/common/Button';
 import { Checkbox, Field, Input } from '@/components/forms/Field';
 import { signUpSchema, passwordStrength, type SignUpValues } from '@/lib/validation';
@@ -87,6 +88,8 @@ export default function SignUpPage() {
           </p>
         </div>
       )}
+
+      <GoogleAuthSection action="sign up" className="mb-6" />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         {formError && (

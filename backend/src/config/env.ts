@@ -49,6 +49,16 @@ const schema = z.object({
     .transform((value) => value === 'true'),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
 
+  /**
+   * Google sign-in. All three are optional: when the client id or secret is
+   * missing the "Continue with Google" button is hidden and the OAuth routes
+   * refuse cleanly, exactly as the AI and Cloudinary features degrade.
+   */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Must match the redirect URI registered in the Google Cloud console. */
+  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
@@ -127,6 +137,20 @@ export const config = {
     /** Cookies require HTTPS in production and are relaxed for localhost. */
     cookieSecure: env.NODE_ENV === 'production',
     cookieSameSite: env.NODE_ENV === 'production' ? ('none' as const) : ('lax' as const),
+  },
+
+  google: {
+    clientId: env.GOOGLE_CLIENT_ID?.trim() ?? '',
+    clientSecret: env.GOOGLE_CLIENT_SECRET?.trim() ?? '',
+    redirectUri: env.GOOGLE_REDIRECT_URI?.trim() ?? '',
+    /**
+     * Both halves of the credential pair are required: a client id with no
+     * secret cannot complete the code exchange, and advertising the button in
+     * that state would only produce a dead end.
+     */
+    get enabled() {
+      return Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim());
+    },
   },
 
   ai: {

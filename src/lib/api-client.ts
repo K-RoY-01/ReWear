@@ -112,6 +112,17 @@ function buildUrl(path: string, query?: RequestOptions['query']) {
 }
 
 /**
+ * Absolute URL for an API path.
+ *
+ * Needed by flows that must be a *browser navigation* rather than a fetch —
+ * the Google consent redirect in particular, because the server answers it with
+ * a 302 and `fetch` cannot follow that to a third-party origin.
+ */
+export function apiUrl(path: string, query?: RequestOptions['query']): string {
+  return buildUrl(path, query);
+}
+
+/**
  * The API wraps every response as `{ success, data, message }`. Callers expect
  * the payload itself, so the envelope is unwrapped here — one place, not 40
  * service call sites.

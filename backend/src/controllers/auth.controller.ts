@@ -2,7 +2,13 @@ import type { Request, Response } from 'express';
 import { config } from '../config/env';
 import { prisma } from '../config/prisma';
 import * as authService from '../services/auth.service';
-import { createPasswordResetToken, consumePasswordResetToken } from '../services/token.service';
+import * as googleOAuth from '../services/google-oauth.service';
+import {
+  createPasswordResetToken,
+  consumePasswordResetToken,
+  createSession,
+} from '../services/token.service';
+import { logger } from '../utils/logger';
 import { hashPassword } from '../services/password.service';
 import { serializeUser } from '../utils/serializers';
 import { badRequest, notFound, unauthorized } from '../utils/errors';
@@ -38,6 +44,94 @@ function authPayload(result: authService.AuthResult) {
     },
     ...(config.auth.transport === 'bearer' ? { token } : {}),
   };
+}
+
+/**
+ * Which sign-in methods this deployment actually offers.
+ *
+ * The login and sign-up screens ask for this before rendering the Google
+ * button, so an instance without OAuth credentials shows the password form
+ * alone instead of a button that leads to a dead end.
+ */
+export async function providers(_req: Request, res: Response) {
+  return ok(res, {
+    password: true,
+    google: config.google.enabled,
+  });
+}
+
+/**
+ * Step 1 of the Google flow: redirect to Google's consent screen.
+ *
+ * The state and PKCE verifier ride along in a short-lived httpOnly cookie. It
+ * is `sameSite: 'lax'` rather than the session cookie's setting on purpose —
+ * the callback arrives as a top-level cross-site navigation, and `lax` is what
+ * lets the cookie survive that hop without loosening it to `none`.
+ */
+export async function googleStart(req: Request, res: Response) {
+  if (!config.google.enabled) throw notFound('Google sign-in is not configured on this server.');
+
+  const redirectUri = googleOAuth.redirectUriFor(req);
+  const { url, cookieValue } = googleOAuth.beginAuthorization(redirectUri);
+
+  res.cookie(googleOAuth.OAUTH_COOKIE, cookieValue, {
+    httpOnly: true,
+    secure: config.auth.cookieSecure,
+    sameSite: 'lax',
+    maxAge: googleOAuth.OAUTH_COOKIE_MAX_AGE_MS,
+    path: '/',
+  });
+
+  return res.redirect(url);
+}
+
+/**
+ * Step 2: Google sends the browser back here.
+ *
+ * Every outcome ends in a redirect, never a JSON error body — the user is in a
+ * browser navigation, so the failure has to land back on the sign-in screen
+ * with a readable reason rather than a raw `{"success":false}` page.
+ */
+export async function googleCallback(req: Request, res: Response) {
+  const fail = (reason: string) => {
+    res.clearCookie(googleOAuth.OAUTH_COOKIE, { path: '/' });
+    return res.redirect(`/login?error=${reason}`);
+  };
+
+  if (!config.google.enabled) return fail('google_not_configured');
+  if (typeof req.query.error === 'string') return fail('google_denied');
+
+  const stored = googleOAuth.readStateCookie(req.cookies?.[googleOAuth.OAUTH_COOKIE]);
+  if (!stored) return fail('google_expired');
+
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  if (state !== stored.state) {
+    logger.warn('google oauth: state mismatch on callback');
+    return fail('google_state');
+  }
+
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  if (!code) return fail('google_no_code');
+
+  try {
+    const profile = await googleOAuth.exchangeCodeForProfile({
+      code,
+      verifier: stored.verifier,
+      redirectUri: googleOAuth.redirectUriFor(req),
+    });
+
+    const { user, created } = await googleOAuth.findOrLinkUser(profile);
+    const session = await createSession(user.id, sessionContext(req));
+
+    res.clearCookie(googleOAuth.OAUTH_COOKIE, { path: '/' });
+    setSessionCookie(res, session.token, session.expiresAt);
+
+    // New accounts, and anyone who never finished onboarding, start there.
+    return res.redirect(created || !user.onboardingComplete ? '/onboarding' : '/app');
+  } catch (error) {
+    logger.error({ err: error }, 'google oauth callback failed');
+    return fail('google_failed');
+  }
 }
 
 export async function register(req: Request, res: Response) {

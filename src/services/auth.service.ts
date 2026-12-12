@@ -1,5 +1,5 @@
 import { config, DEMO_ACCOUNT } from '@/constants/config';
-import { apiClient, resolveAssetUrl, setAuthToken } from '@/lib/api-client';
+import { apiClient, apiUrl, resolveAssetUrl, setAuthToken } from '@/lib/api-client';
 import { uid } from '@/lib/utils';
 import { provisionWorkspace } from '@/services/demo/provision';
 import { latency, writeDb } from '@/services/demo/db';
@@ -34,6 +34,30 @@ const emptyPreferences = (): User['preferences'] => ({
 
 function findUserByEmail(email: string): User | undefined {
   return writeDb((db) => db.users.find((user) => user.email.toLowerCase() === email.toLowerCase()));
+}
+
+/**
+ * Absolute URL that begins the Google consent flow.
+ *
+ * A full navigation is required: the endpoint replies with a 302 to Google, and
+ * `fetch` cannot follow a cross-origin redirect that must end in the address
+ * bar for consent to be granted.
+ */
+export function googleSignInUrl(): string {
+  return apiUrl(endpoints.auth.googleStart);
+}
+
+export interface AuthProviders {
+  password: boolean;
+  google: boolean;
+}
+
+/** Which sign-in methods this deployment offers. Fails closed to password-only. */
+export function fetchAuthProviders(): Promise<AuthProviders> {
+  if (config.isDemo) return Promise.resolve({ password: true, google: false });
+  return apiClient
+    .get<AuthProviders>(endpoints.auth.providers)
+    .catch(() => ({ password: true, google: false }));
 }
 
 export const authService = {
