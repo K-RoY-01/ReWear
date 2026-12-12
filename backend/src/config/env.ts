@@ -32,6 +32,12 @@ const schema = z.object({
 
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  /**
+   * Optional path to the built frontend (`dist/`). When it exists, this process
+   * serves the SPA and the API from one origin — the deployment shape described
+   * in docs/DEPLOYMENT.md, and what makes http://localhost:5000 a complete app.
+   */
+  FRONTEND_DIST: z.string().optional(),
   AI_FALLBACK_ON_ERROR: z
     .enum(['true', 'false'])
     .default('true')
@@ -94,6 +100,7 @@ export const config = {
 
   frontendUrl: env.FRONTEND_URL.replace(/\/$/, ''),
   publicBaseUrl: (env.PUBLIC_BASE_URL ?? '').replace(/\/$/, ''),
+  frontendDist: env.FRONTEND_DIST?.trim() || null,
   allowedOrigins,
 
   /** Space-separated CSP source list for `frame-ancestors` on HTML pages. */

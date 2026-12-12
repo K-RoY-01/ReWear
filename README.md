@@ -220,6 +220,7 @@ would otherwise live in application code.
 | `SESSION_TTL_HOURS` | `168` | Session lifetime (7 days) |
 | `CORS_ORIGIN` | `http://localhost:5173` | Comma-separated allow-list |
 | `PUBLIC_BASE_URL` | *(empty)* | Leave empty: asset URLs stay origin-relative and the client resolves them, which is what makes the dev proxy work. Set only when the API is on a different host and is **not** proxied. |
+| `FRONTEND_DIST` | *(auto)* | Path to the built SPA. If it exists, one origin serves both the app and the API (see below) |
 | `FRAME_ANCESTORS` | `'self' http://localhost:5173 … https://*.e2b.app` | CSP `frame-ancestors` for HTML routes |
 | `OPENAI_API_KEY` | *(empty)* | Empty ⇒ labelled fallback engine |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Any vision-capable chat model |
@@ -234,6 +235,18 @@ would otherwise live in application code.
 | `SEED_EMAIL` / `SEED_PASSWORD` | `ayesha@rewear.app` / `rewear123` | Primary demo account |
 
 `src/config/env.ts` validates all of this with Zod at boot and refuses to start on a bad value.
+
+### One origin for app + API
+
+If `dist/` exists (or `FRONTEND_DIST` points at it), the API also serves the built frontend: `/`
+returns the app, deep links fall back to `index.html`, and `/api`, `/uploads`, `/seed` keep working.
+That is how `http://localhost:5000` runs the whole product on a single port, and it is the deployment
+shape recommended in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — cookies stay first-party and asset
+URLs stay relative.
+
+Served HTML gets its own CSP (`default-src 'self'`, scripts from `'self'`, `frame-ancestors` from
+`FRAME_ANCESTORS`); JSON responses keep the stricter API policy. Hashed assets are cached for a year,
+`index.html` never is.
 
 ### Asset URL resolution
 

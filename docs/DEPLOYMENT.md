@@ -25,10 +25,16 @@ Two deployables:
         └──────────────────────────┘   └────────────────────┘
 ```
 
-**Serve both from one origin** by reverse-proxying `/api`, `/uploads` and `/seed` to the API. That is
-the configuration this project is built and tested for: the session cookie stays first-party, no CORS
-preflight is needed, and asset URLs stay origin-relative so nothing has to be rewritten per
-environment.
+**Serve both from one origin.** There are two ways to get there:
+
+1. **Let the API serve the SPA.** Build the frontend, then point `FRONTEND_DIST` at `dist/` (it is
+   auto-detected at `../dist` if you build inside the repo). One Node process then serves the app, the
+   API, uploads and seeded imagery. Simplest to operate and impossible to get CORS wrong.
+2. **Reverse-proxy** `/api`, `/uploads` and `/seed` from your static host to the API (nginx example in
+   §7).
+
+Either way the session cookie stays first-party, no CORS preflight is needed, and asset URLs stay
+origin-relative so nothing has to be rewritten per environment.
 
 If you must split origins, see §4.
 

@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import { config } from './config/env';
 import { logger } from './utils/logger';
 import { attachUser } from './middleware/auth';
@@ -13,6 +14,46 @@ import { databaseHealthy } from './config/prisma';
 import { uploadsRoot } from './integrations/cloudinary.client';
 import apiRoutes from './routes';
 import { openApiDocument } from './openapi';
+
+/**
+ * Locates the built frontend, if there is one.
+ *
+ * Serving the SPA from the API process gives one origin for everything: cookies
+ * stay first-party, asset URLs stay relative, and there is no CORS surface. It
+ * is optional — without a build the API runs exactly as before.
+ */
+function resolveFrontendDist(): string | null {
+  const candidates = [
+    config.frontendDist,
+    path.resolve(process.cwd(), '..', 'dist'),
+    path.resolve(process.cwd(), 'dist'),
+  ].filter((value): value is string => Boolean(value));
+
+  for (const candidate of candidates) {
+    if (existsSync(path.join(candidate, 'index.html'))) return candidate;
+  }
+  return null;
+}
+
+/**
+ * CSP for the app shell. The API's default policy (`default-src 'none'`) is
+ * right for JSON and wrong for a document, so served HTML gets the policy a
+ * real page needs — while still refusing anything off-origin.
+ */
+function appShellCsp(): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://res.cloudinary.com",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `frame-ancestors ${config.frameAncestors}`,
+  ].join('; ');
+}
 
 export function createApp(): Express {
   const app = express();
@@ -137,7 +178,10 @@ export function createApp(): Express {
    * Root service probe. Visiting the bare host in a browser should explain what
    * this service is and how to reach it, not return a 404 JSON blob.
    */
-  app.get('/', (_req, res) => {
+  const frontendDist = resolveFrontendDist();
+
+  if (!frontendDist) {
+    app.get('/', (_req, res) => {
     res.type('html').send(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>ReWear API</title>
@@ -184,7 +228,8 @@ export function createApp(): Express {
   </ul>
  </div>
 </main></body></html>`);
-  });
+    });
+  }
 
   app.get('/api/docs', (_req, res) => {
     res.type('html').send(`<!doctype html>
@@ -204,6 +249,42 @@ export function createApp(): Express {
   });
 
   app.use('/api', apiLimiter, attachUser, apiRoutes);
+
+  if (frontendDist) {
+    const indexFile = path.join(frontendDist, 'index.html');
+
+    /*
+     * Hashed assets are immutable; index.html must never be cached or a deploy
+     * would keep serving the previous bundle.
+     */
+    app.use(
+      express.static(frontendDist, {
+        index: false,
+        setHeaders(res, filePath) {
+          res.setHeader(
+            'Cache-Control',
+            filePath.endsWith('index.html')
+              ? 'no-cache'
+              : 'public, max-age=31536000, immutable',
+          );
+        },
+      }),
+    );
+
+    /*
+     * Client-side routing: any GET that is not the API, uploads or seeded
+     * imagery is the app shell. The negative lookahead keeps API 404s as JSON.
+     */
+    app.get(
+      /^\/(?!api(?:\/|$)|uploads(?:\/|$)|seed(?:\/|$)).*/,
+      (_req, res) => {
+        res.removeHeader('X-Frame-Options');
+        res.setHeader('Content-Security-Policy', appShellCsp());
+        res.setHeader('Cache-Control', 'no-cache');
+        res.sendFile(indexFile);
+      },
+    );
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);
