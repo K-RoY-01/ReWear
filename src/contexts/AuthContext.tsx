@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '@/services/auth.service';
-import { currentUserId, subscribeToSession } from '@/services/session';
+import { currentUserId, subscribeToSession, writeSession } from '@/services/session';
 import { config } from '@/constants/config';
 import type { AuthSession, User } from '@/types';
 
@@ -27,9 +27,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const load = useCallback(async () => {
-    const nextSession = authService.getSession();
-    setSession(nextSession);
-    if (!nextSession) {
+    const stored = authService.getSession();
+
+    /*
+     * In API mode the httpOnly cookie — not localStorage — is the source of
+     * truth. A Google sign-in completes as a full-page redirect back from
+     * Google, so no browser code ran to record a local session; without this
+     * probe the app would read "no local session", declare the visitor signed
+     * out, and bounce a perfectly valid cookie back to /login. Asking the server
+     * also repairs a stale local record after the cookie has expired.
+     */
+    if (!stored && !config.isDemo) {
+      const nextUser = await authService.getCurrentUser().catch(() => null);
+      if (nextUser) {
+        const adopted: AuthSession = {
+          userId: nextUser.id,
+          mode: 'api',
+          startedAt: new Date().toISOString(),
+        };
+        writeSession(adopted);
+        setSession(adopted);
+        setUser(nextUser);
+        setStatus('authenticated');
+        return;
+      }
+      setUser(null);
+      setSession(null);
+      setStatus('anonymous');
+      return;
+    }
+
+    setSession(stored);
+    if (!stored) {
       setUser(null);
       setStatus('anonymous');
       return;

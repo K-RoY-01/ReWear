@@ -56,8 +56,17 @@ const schema = z.object({
    */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
-  /** Must match the redirect URI registered in the Google Cloud console. */
-  GOOGLE_REDIRECT_URI: z.string().url().optional(),
+  /**
+   * Must match the redirect URI registered in the Google Cloud console.
+   *
+   * Treated as absent when blank: an `=` with nothing after it is what people
+   * leave behind when they comment a value out halfway, and failing to boot over
+   * an optional convenience override would be a bad trade.
+   */
+  GOOGLE_REDIRECT_URI: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().url().optional(),
+  ),
 
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
