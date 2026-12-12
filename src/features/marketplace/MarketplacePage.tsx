@@ -129,9 +129,21 @@ export default function MarketplacePage() {
         activeFilters > 0 ? (
           <EmptyState
             icon={<ShoppingBag className="h-6 w-6" />}
-            title="No listings match your filters"
-            description="Try a broader search, a different listing type, or clear your filters to see everything available."
-            action={{ label: 'Clear filters', onClick: () => setFilters(emptyMarketplaceFilters) }}
+            title={
+              filters.location
+                ? `Nothing available in “${filters.location}”`
+                : 'No listings match your filters'
+            }
+            description={
+              filters.location
+                ? 'Nobody has listed anything there yet. Type a broader area — a city instead of a street — or clear the location to see everything.'
+                : 'Try a broader search, a different listing type, or clear your filters to see everything available.'
+            }
+            action={
+              filters.location
+                ? { label: 'Search all locations', onClick: () => setFilters({ ...filters, location: '' }) }
+                : { label: 'Clear filters', onClick: () => setFilters(emptyMarketplaceFilters) }
+            }
           />
         ) : (
           <EmptyState

@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 84 backend integration tests (Supertest + Vitest), 84 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 92 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -62,7 +62,8 @@ Four features, no chatbot:
 3. **Circular Marketplace** — list, browse, request, accept, complete, cancel; exchange, donation,
    resale and repair service listing types. Sales support **Buy now, cash on delivery**: the buyer
    enters an exact delivery address, the order reserves the listing, and the cash is collected when
-   the item arrives. ReWear never takes a payment.
+   the item arrives. ReWear never takes a payment. Browsing filters by **location as you type** —
+   a partial area name is enough, and the known cities appear as suggestions.
 4. **Sustainability Dashboard** — activity ledger, score with published formula, achievements, and
    monthly history derived from real rows.
 
@@ -619,7 +620,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 84 frontend tests
+npm test                    # 92 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by
