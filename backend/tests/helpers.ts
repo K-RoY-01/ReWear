@@ -71,6 +71,20 @@ export async function resetDatabase() {
  */
 export async function fakeUpload(userId: string, url?: string) {
   const assetUrl = url ?? `/uploads/test/${userId}-${Date.now()}.webp`;
+
+  /*
+   * Write a real (tiny) file as well as the database row. The AI path reads the
+   * bytes off disk, so a row pointing at a missing file would exercise a
+   * different failure than the one a test usually means to cover.
+   */
+  if (assetUrl.startsWith('/uploads/')) {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const path = await import('node:path');
+    const absolute = path.resolve(process.cwd(), assetUrl.replace(/^\//, ''));
+    await mkdir(path.dirname(absolute), { recursive: true });
+    await writeFile(absolute, Buffer.from('RIFFxxxxWEBPVP8 ', 'binary'));
+  }
+
   await prisma.uploadAsset.create({
     data: {
       userId,

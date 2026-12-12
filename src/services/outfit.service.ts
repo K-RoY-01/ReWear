@@ -24,7 +24,17 @@ import type {
   OutfitRecommendationResponse,
 } from '@/types';
 
+/**
+ * The garments a recommendation may draw on.
+ *
+ * This must follow the same source as everything else: in API mode the demo
+ * database is empty, so reading it here silently produced "no combination
+ * available" without ever asking the server.
+ */
 async function loadOwnedWardrobe(): Promise<ClothingItem[]> {
+  if (!config.isDemo) {
+    return resolveAssetUrl(await apiClient.get<ClothingItem[]>(endpoints.wardrobe.list));
+  }
   return writeDb((db) => db.wardrobe.filter((item) => item.ownerId === currentUserId()));
 }
 

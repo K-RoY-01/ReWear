@@ -64,6 +64,7 @@ Generate the secret with `node -e "console.log(require('crypto').randomBytes(48)
 | Variable | Effect if unset |
 | --- | --- |
 | `OPENAI_API_KEY` (+ `OPENAI_MODEL`) | Analyzer and recommender use the labelled heuristic fallback |
+| `AI_FALLBACK_ON_ERROR` | Default `true`: a configured-but-refusing provider (no credit, revoked key) still serves the labelled sample engine, marked `source: "demo"` with the cause named. Set `false` to fail loudly. |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | Uploads are written to local disk |
 | `PUBLIC_BASE_URL` | Asset URLs stay origin-relative (correct when proxied) |
 | `FRAME_ANCESTORS` | Defaults cover localhost and `https://*.e2b.app` |
@@ -196,6 +197,11 @@ Notes:
 - Watch for repeated `429`s (limit too tight or an abusive client) and `AI_INVALID_RESPONSE`
   (model returning unparseable output — the fallback keeps the UI working, but it means the AI path
   is degrading).
+- **`AI_QUOTA_EXHAUSTED` means billing, not traffic.** It is logged whenever the provider refuses on
+  credit. With `AI_FALLBACK_ON_ERROR=true` the feature keeps working on sample data, which makes this
+  easy to miss — watch the logs or `GET /api/health`, and top up the provider account.
+- Self-hosted images are inlined (base64) before being sent to the provider, so a very large
+  `UPLOAD_MAX_MB` costs tokens as well as bandwidth. 6 MB is a sensible ceiling.
 
 ---
 

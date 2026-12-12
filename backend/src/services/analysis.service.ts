@@ -10,13 +10,21 @@
 import { prisma } from '../config/prisma';
 import { config } from '../config/env';
 import { logger } from '../utils/logger';
-import { aiInvalidResponse, badRequest, forbidden, notFound } from '../utils/errors';
+import {
+  AppError,
+  aiInvalidResponse,
+  badRequest,
+  forbidden,
+  notFound,
+  uploadFailed,
+} from '../utils/errors';
 import { clothingAnalysisSchema, extractJson, type AiClothingAnalysis } from '../ai/schemas';
 import {
   CLOTHING_ANALYSIS_SYSTEM,
   buildClothingAnalysisPrompt,
 } from '../ai/prompts';
 import { requestVisionCompletion } from '../integrations/openai.client';
+import { toProviderImageUrl } from '../integrations/image-source';
 import {
   FALLBACK_ENGINE_LABEL,
   runFallbackAnalysis,
@@ -90,6 +98,19 @@ export async function analyze(input: AnalyzeInput): Promise<ClothingAnalysisResp
   }
 
   if (config.ai.enabled) {
+    /*
+     * Resolve the image *before* calling the provider, and treat "cannot read the
+     * stored file" as an upload problem. Otherwise a missing file is reported as
+     * a provider outage, which sends people looking in the wrong place.
+     */
+    let providerImage: string;
+    try {
+      providerImage = (await toProviderImageUrl(input.imageUrl)).url;
+    } catch (error) {
+      logger.error({ err: error, imageUrl: input.imageUrl }, 'could not read stored image for AI');
+      throw uploadFailed('That photo could not be read from storage. Please upload it again.');
+    }
+
     try {
       const raw = await requestVisionCompletion({
         systemPrompt: CLOTHING_ANALYSIS_SYSTEM,
@@ -97,7 +118,7 @@ export async function analyze(input: AnalyzeInput): Promise<ClothingAnalysisResp
           description: input.description,
           categoryHint: input.categoryHint,
         }),
-        imageUrl: input.imageUrl,
+        imageUrl: providerImage,
       });
 
       const parsed = clothingAnalysisSchema.safeParse(extractJson(raw));
@@ -117,10 +138,33 @@ export async function analyze(input: AnalyzeInput): Promise<ClothingAnalysisResp
         engine: `${OPENAI_ENGINE_LABEL} (${config.ai.model})`,
       };
     } catch (error) {
-      // A configured-but-failing provider must fail loudly rather than silently
-      // substituting fake results.
+      /*
+       * A configured-but-failing provider is a real problem and is logged as
+       * such. If AI_FALLBACK_ON_ERROR is enabled we keep the product usable, but
+       * never silently: the response is marked `source: "demo"` and the engine
+       * label names the actual cause, so a sample result can never be mistaken
+       * for a live model result.
+       */
       logger.error({ err: error }, 'AI analysis failed');
-      throw error;
+
+      if (!config.ai.fallbackOnError) throw error;
+
+      const reason =
+        error instanceof AppError
+          ? error.message.replace(/\.$/, '')
+          : 'the provider did not respond';
+      const label = `Sample heuristic engine — demo data, not a live AI model (live model unavailable: ${reason})`;
+      const fallback = runFallbackAnalysis({
+        imageName: input.imageName,
+        description: input.description,
+        categoryHint: input.categoryHint,
+      });
+
+      return {
+        analysis: toApiAnalysis(fallback, { source: 'demo', engineLabel: label }),
+        source: 'demo',
+        engine: label,
+      };
     }
   }
 

@@ -16,6 +16,7 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'AI_UNAVAILABLE'
+  | 'AI_QUOTA_EXHAUSTED'
   | 'AI_INVALID_RESPONSE'
   | 'UPLOAD_FAILED'
   | 'DATABASE_ERROR'
@@ -62,6 +63,14 @@ export const tooManyRequests = (message = 'Too many requests. Please slow down a
 
 export const aiUnavailable = (message = 'The AI service is unavailable right now.') =>
   new AppError(503, 'AI_UNAVAILABLE', message);
+
+/**
+ * The provider answered, but refused on billing. Retrying cannot fix this, so it
+ * is deliberately a different code from a rate limit.
+ */
+export const aiQuotaExhausted = (
+  message = 'The AI provider account has no remaining credit.',
+) => new AppError(503, 'AI_QUOTA_EXHAUSTED', message);
 
 export const aiInvalidResponse = (message = 'The AI service returned an unusable result.') =>
   new AppError(502, 'AI_INVALID_RESPONSE', message);

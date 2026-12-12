@@ -8,7 +8,7 @@
 import { prisma } from '../config/prisma';
 import { config } from '../config/env';
 import { logger } from '../utils/logger';
-import { badRequest, notFound } from '../utils/errors';
+import { AppError, badRequest, notFound } from '../utils/errors';
 import { extractJson, outfitResponseSchema } from '../ai/schemas';
 import { OUTFIT_SYSTEM, buildOutfitPrompt } from '../ai/prompts';
 import { requestTextCompletion } from '../integrations/openai.client';
@@ -92,18 +92,38 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
   let rejectedItemIds: string[] = [];
 
   if (config.ai.enabled) {
-    const raw = await requestTextCompletion({
-      systemPrompt: OUTFIT_SYSTEM,
-      userPrompt: buildOutfitPrompt(promptInput),
-    });
-    const parsed = outfitResponseSchema.safeParse(extractJson(raw));
-    if (!parsed.success) {
-      logger.warn({ issues: parsed.error.issues }, 'AI outfit response failed validation');
-      throw new Error('The AI service returned outfit data we could not validate.');
+    try {
+      const raw = await requestTextCompletion({
+        systemPrompt: OUTFIT_SYSTEM,
+        userPrompt: buildOutfitPrompt(promptInput),
+      });
+      const parsed = outfitResponseSchema.safeParse(extractJson(raw));
+      if (!parsed.success) {
+        logger.warn({ issues: parsed.error.issues }, 'AI outfit response failed validation');
+        throw new Error('The AI service returned outfit data we could not validate.');
+      }
+      source = 'backend';
+      engine = `${OPENAI_ENGINE_LABEL} (${config.ai.model})`;
+      rawOutfits = parsed.data.outfits;
+    } catch (error) {
+      // Same rule as the analyzer: degrade only if configured to, and always
+      // label the result with the real reason.
+      logger.error({ err: error }, 'AI outfit recommendation failed');
+      if (!config.ai.fallbackOnError) throw error;
+
+      const reason =
+        error instanceof AppError
+          ? error.message.replace(/\.$/, '')
+          : 'the provider did not respond';
+      source = 'demo';
+      engine = `${FALLBACK_ENGINE_LABEL} (live model unavailable: ${reason})`;
+      rawOutfits = runFallbackOutfits({
+        occasion: input.preferences.occasion,
+        style: input.preferences.style,
+        useUnderusedItems: input.preferences.useUnderusedItems,
+        wardrobe: wardrobeForPrompt,
+      });
     }
-    source = 'backend';
-    engine = `${OPENAI_ENGINE_LABEL} (${config.ai.model})`;
-    rawOutfits = parsed.data.outfits;
   } else {
     rawOutfits = runFallbackOutfits({
       occasion: input.preferences.occasion,

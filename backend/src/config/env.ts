@@ -32,6 +32,10 @@ const schema = z.object({
 
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
+  AI_FALLBACK_ON_ERROR: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
 
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
@@ -128,6 +132,13 @@ export const config = {
     get fallbackEnabled() {
       return !env.OPENAI_API_KEY?.trim();
     },
+    /**
+     * Whether a *configured but failing* provider degrades to the labelled
+     * sample engine instead of returning an error. The response is still marked
+     * `source: "demo"` and the label names the real cause, so nothing fake is
+     * ever presented as a live model result.
+     */
+    fallbackOnError: env.AI_FALLBACK_ON_ERROR,
   },
 
   cloudinary: {

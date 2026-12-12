@@ -117,7 +117,13 @@ export function createApp(): Express {
       data: {
         status: healthy ? 'ok' : 'degraded',
         database: healthy ? 'connected' : 'unreachable',
-        ai: config.ai.enabled ? 'configured' : 'demo-fallback',
+        /*
+         * Report the provider and model, not just "configured": an operator
+         * debugging a failure needs to know which model is being called, and
+         * whether the labelled sample engine is in play.
+         */
+        ai: config.ai.enabled ? `openai:${config.ai.model}` : 'demo-fallback',
+        aiFallbackOnError: config.ai.fallbackOnError,
         storage: config.cloudinary.enabled ? 'cloudinary' : 'local-disk',
         env: config.env,
         time: new Date().toISOString(),

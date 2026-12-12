@@ -47,7 +47,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 60 backend integration tests (Supertest + Vitest), 18 frontend unit/component tests |
+| **Tests** | 67 backend integration tests (Supertest + Vitest), 18 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -222,7 +222,9 @@ would otherwise live in application code.
 | `PUBLIC_BASE_URL` | *(empty)* | Leave empty: asset URLs stay origin-relative and the client resolves them, which is what makes the dev proxy work. Set only when the API is on a different host and is **not** proxied. |
 | `FRAME_ANCESTORS` | `'self' http://localhost:5173 … https://*.e2b.app` | CSP `frame-ancestors` for HTML routes |
 | `OPENAI_API_KEY` | *(empty)* | Empty ⇒ labelled fallback engine |
-| `OPENAI_MODEL` | `gpt-4o-mini` | |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Any vision-capable chat model |
+| `OPENAI_TIMEOUT_MS` | `45000` | Per-request timeout |
+| `AI_FALLBACK_ON_ERROR` | `true` | With a key configured, serve the labelled sample engine when the provider refuses. `false` ⇒ fail loudly. |
 | `CLOUDINARY_CLOUD_NAME` / `_API_KEY` / `_API_SECRET` | *(empty)* | All three set ⇒ Cloudinary; otherwise local disk |
 | `UPLOAD_MAX_MB` | `6` | |
 | `RATE_LIMIT_WINDOW_MINUTES` | `15` | |
@@ -453,6 +455,16 @@ labelled local fallback* — is implemented twice, once for each integration.
 `OPENAI_MODEL`. Output is parsed by `clothingAnalysisSchema` / `outfitResponseSchema` before use;
 invalid output becomes `AI_INVALID_RESPONSE`.
 
+Two details matter in practice:
+
+- **Self-hosted images are inlined.** The provider cannot fetch `http://localhost:5000/uploads/...`,
+  so anything we store is read from disk and sent as a base64 data URL (`integrations/image-source.ts`).
+  Only genuinely public URLs are passed through. Without this, every live call fails with a vague
+  "could not read that image" error.
+- **Failures are distinguished.** A quota refusal, a revoked key and a rate limit all arrive as HTTP
+  429 from the provider, but only one of them is worth retrying. `AI_QUOTA_EXHAUSTED` means someone has
+  to act; the message says so instead of telling the user to try again shortly.
+
 **Without a key:** `src/ai/fallback-engine.ts` runs locally. It is deterministic, derives hints from
 the file name and any description the user typed, and returns the same schema. Everything it produces
 is labelled:
@@ -463,6 +475,13 @@ is labelled:
 
 Both engines go through the same validation, so the rest of the application cannot tell them apart
 except by the label it is required to display.
+
+**When a configured provider fails** (out of credit, revoked key, outage) the behaviour is controlled
+by `AI_FALLBACK_ON_ERROR` (default `true`): the request still succeeds, but the response is marked
+`source: "demo"` and the engine label names the real cause — *"Sample heuristic engine — demo data, not
+a live AI model (live model unavailable: The AI provider account has no remaining credit…)"*. The
+analyzer shows this under a "Demo sample result" badge; the recommender shows it above its results.
+Set the flag to `false` to fail loudly instead.
 
 ---
 
@@ -650,7 +669,8 @@ Current integration status is reported by `GET /api/health`, which returns `data
 | --- | --- |
 | `tsc --noEmit` (frontend + backend) | 0 errors |
 | `npm run build` (frontend) | Clean production build |
-| Backend test suite | 60/60 passing |
+| OpenAI integration | Key validates (96 models visible); live call reaches the provider, image inlined correctly |
+| Backend test suite | 67/67 passing |
 | Frontend test suite | 18/18 passing |
 | Route sweep (18 routes, Playwright) | 0 console errors, 0 failed requests, 0 broken images |
 | Cross-user flow through the UI | Request sent as Maya → accepted as Ayesha → transaction created → completed → ledger and score updated |
@@ -662,6 +682,10 @@ Current integration status is reported by `GET /api/health`, which returns `data
 - **The AI is only as good as its configuration.** Without `OPENAI_API_KEY` the engine is a
   deterministic heuristic over the file name and description — useful for demonstrating the flow, not
   for real garment recognition. It says so on screen.
+- **The live model needs a funded provider account.** The integration is complete and verified up to
+  the provider call, but an account with no remaining credit returns `429 insufficient_quota`; the app
+  then serves the labelled sample engine and names that reason. Add credit (or point
+  `OPENAI_API_KEY` at a funded project) and the live model answers with no code change.
 - **Repair and donation records** are modelled (`DonationRecord`, `RepairRecord`) but the UI surfaces
   them through the marketplace rather than as separate management screens.
 - **Notifications are in-app only.** There is no email or push transport; the notification table and

@@ -7,7 +7,7 @@
 import OpenAI from 'openai';
 import { config } from '../config/env';
 import { logger } from '../utils/logger';
-import { aiInvalidResponse, aiUnavailable } from '../utils/errors';
+import { aiInvalidResponse, aiQuotaExhausted, aiUnavailable } from '../utils/errors';
 
 let client: OpenAI | null = null;
 
@@ -67,20 +67,53 @@ export async function requestVisionCompletion(input: VisionRequest): Promise<str
     return text;
   } catch (error) {
     logger.error({ err: error }, 'openai vision request failed');
-    if (error instanceof Error && 'status' in error) {
-      const status = (error as { status?: number }).status;
-      if (status === 429) {
-        throw aiUnavailable('The AI service is rate limited right now. Please try again shortly.');
-      }
-      if (status === 401 || status === 403) {
-        throw aiUnavailable('The AI provider rejected the server credentials.');
-      }
-      if (status === 400) {
-        throw aiInvalidResponse('The AI service could not read that image.');
-      }
-    }
-    throw aiUnavailable('The AI service did not respond in time. Please try again.');
+    throw translateProviderError(error, { imageRelated: true });
   }
+}
+
+/**
+ * Turns a provider SDK error into an error the API can return honestly.
+ *
+ * The important distinction is between "try again later" and "this will never
+ * work until someone acts": a quota refusal and an invalid key both look like
+ * generic failures if you only read the HTTP status.
+ */
+function translateProviderError(error: unknown, options: { imageRelated?: boolean } = {}): Error {
+  const providerError = error as {
+    status?: number;
+    code?: string;
+    type?: string;
+    error?: { code?: string; type?: string };
+  };
+
+  const status = providerError?.status;
+  const code = providerError?.code ?? providerError?.error?.code ?? '';
+  const type = providerError?.type ?? providerError?.error?.type ?? '';
+
+  // Billing refusals arrive as 429, but they are not rate limits.
+  if (
+    code === 'insufficient_quota' ||
+    code === 'credit_balance_exhausted' ||
+    type === 'insufficient_quota'
+  ) {
+    return aiQuotaExhausted(
+      'The AI provider account has no remaining credit, so the live model is unavailable.',
+    );
+  }
+
+  if (status === 401 || status === 403) {
+    return aiUnavailable('The AI provider rejected the server credentials.');
+  }
+
+  if (status === 429) {
+    return aiUnavailable('The AI service is rate limited right now. Please try again shortly.');
+  }
+
+  if (status === 400 && options.imageRelated) {
+    return aiInvalidResponse('The AI service could not read that image.');
+  }
+
+  return aiUnavailable('The AI service did not respond in time. Please try again.');
 }
 
 export interface TextRequest {
@@ -110,6 +143,6 @@ export async function requestTextCompletion(input: TextRequest): Promise<string>
     return text;
   } catch (error) {
     logger.error({ err: error }, 'openai text request failed');
-    throw aiUnavailable('The AI service did not respond in time. Please try again.');
+    throw translateProviderError(error);
   }
 }
