@@ -6,6 +6,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
+  Shirt,
+  Sparkles,
   Check,
   CheckCircle2,
   Info,
@@ -14,7 +16,6 @@ import {
   Save,
   ShieldAlert,
   ShoppingBag,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -29,7 +30,7 @@ import { analysisReviewSchema, type AnalysisReviewValues } from '@/lib/validatio
 import { clothingAnalysisService } from '@/services/clothing-analysis.service';
 import { wardrobeService } from '@/services/wardrobe.service';
 import { queryKeys } from '@/lib/query-keys';
-import { clearDraft, readDraft, type AnalyzerDraft } from './draft';
+import { clearDraft, readDraft, saveDraft, type AnalyzerDraft } from './draft';
 import { formatDateTime, percent } from '@/lib/utils';
 import {
   CLOTHING_CATEGORIES,
@@ -503,6 +504,30 @@ export default function AnalyzerResultPage() {
               Confirm the details above are correct, give the item a name, then save it to your
               wardrobe.
             </p>
+
+            <div className="mt-3.5 rounded-xl border border-forest-200 bg-forest-50 p-3">
+              <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-forest-900">
+                <Shirt className="h-3.5 w-3.5" aria-hidden />
+                Not sure about this one?
+              </p>
+              <p className="mt-1 text-2xs leading-relaxed text-forest-800">
+                Preview outfits that combine this garment with what you already own — before you
+                decide to keep it. Nothing is added to your wardrobe by looking.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                  // The draft is already in session storage; the recommender picks it up from there.
+                  saveDraft({ ...draft, imageName: itemName || draft.imageName });
+                  navigate('/app/outfits?preview=1');
+                }}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                Preview outfits with this item
+              </Button>
+            </div>
 
             <div className="mt-3.5">
               <Field label="Item name" htmlFor="item-name" hint="This is how the garment appears in your wardrobe and outfits.">

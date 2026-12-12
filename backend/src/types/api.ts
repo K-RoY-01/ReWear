@@ -210,6 +210,16 @@ export type WeatherPreference = (typeof WEATHER_OPTIONS)[number];
 export const COLOR_PREFERENCES = ['Neutral', 'Bright', 'Dark', 'Pastel', 'No Preference'] as const;
 export type ColorPreference = (typeof COLOR_PREFERENCES)[number];
 
+export interface OutfitCandidate {
+  id: ID;
+  name: string;
+  category: ClothingCategory;
+  colorFamily: ColorFamily;
+  style: StylePreference[];
+  condition: Condition;
+  imageUrl?: string;
+}
+
 export interface OutfitPreferences {
   occasion: Occasion;
   style: StylePreference;
@@ -220,6 +230,11 @@ export interface OutfitPreferences {
   avoidColors: ColorFamily[];
   /** Wardrobe item ids the user explicitly selected for this generation. */
   itemIds: ID[];
+  /**
+   * Garments that are not in the wardrobe yet — an analysed item the buyer has not saved. They take
+   * part in this one recommendation and then disappear.
+   */
+  extraItems?: OutfitCandidate[];
   notes?: string;
 }
 

@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, PageLoader } from '@/components/common/States';
 import { SafeImage } from '@/components/common/SafeImage';
 import { useToast } from '@/contexts/ToastContext';
 import { outfitService } from '@/services/outfit.service';
+import { asWardrobeItem } from '@/services/outfit.service';
 import { wardrobeService } from '@/services/wardrobe.service';
 import { queryKeys } from '@/lib/query-keys';
 import type { Outfit, OutfitPreferences, OutfitRecommendation } from '@/types';
@@ -59,7 +60,20 @@ export default function OutfitDetailPage() {
 
   const savedOutfit: Outfit | undefined = (savedQuery.data ?? []).find((outfit) => outfit.id === outfitId);
   const wardrobe = wardrobeQuery.data ?? [];
-  const itemsById = useMemo(() => new Map(wardrobe.map((item) => [item.id, item])), [wardrobe]);
+
+  /*
+   * An opened recommendation can contain a garment that is not in the wardrobe (the analyzer's
+   * "preview outfits with this item"). It travels with the preferences, so the detail page can render
+   * it instead of silently showing a two-piece outfit that claims to have three.
+   */
+  const previewItems = useMemo(
+    () => (state?.preferences?.extraItems ?? []).map((candidate) => asWardrobeItem(candidate)),
+    [state],
+  );
+  const itemsById = useMemo(
+    () => new Map([...previewItems, ...wardrobe].map((item) => [item.id, item])),
+    [previewItems, wardrobe],
+  );
 
   const outfit: Outfit | OutfitRecommendation | undefined = localRecommendation ?? savedOutfit;
   const preferences = (savedOutfit?.preferences ?? state?.preferences) ?? null;
@@ -108,7 +122,8 @@ export default function OutfitDetailPage() {
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
   const isRecommendation = Boolean(localRecommendation);
-  const saveable = isRecommendation && !isSaved;
+  const includesPreview = Boolean(outfit?.itemIds.some((id) => id.startsWith('pending:')));
+  const saveable = isRecommendation && !isSaved && !includesPreview;
 
   const replaceItem = (newItemId: string) => {
     if (!localRecommendation || !replacingId) return;
@@ -143,6 +158,12 @@ export default function OutfitDetailPage() {
                 <Save className="h-4 w-4" aria-hidden />
                 Save outfit
               </Button>
+            )}
+            {includesPreview && (
+              <p className="rounded-lg bg-cream px-2.5 py-1.5 text-2xs leading-relaxed text-muted">
+                This look includes a garment that is not in your wardrobe yet. Save the garment
+                first, then the outfit.
+              </p>
             )}
             {!isRecommendation && savedOutfit && (
               <Button variant="outline" onClick={() => setRemoveOpen(true)} className="text-[#B4453A]">

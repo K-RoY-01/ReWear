@@ -232,6 +232,30 @@ export type WeatherPreference = (typeof WEATHER_OPTIONS)[number];
 export const COLOR_PREFERENCES = ['Neutral', 'Bright', 'Dark', 'Pastel', 'No Preference'] as const;
 export type ColorPreference = (typeof COLOR_PREFERENCES)[number];
 
+/**
+ * A garment the user is considering but has not saved — typically a fresh analysis, or something
+ * they are thinking of buying or accepting in an exchange.
+ *
+ * It takes part in a recommendation exactly like a wardrobe item, under an id prefixed `pending:`,
+ * so the outfits are real. What it can never do is be saved into an outfit, because a saved outfit
+ * is only meaningful if it points at garments the user actually owns.
+ */
+export const PENDING_ITEM_PREFIX = 'pending:';
+
+export type OutfitCandidate = {
+  id: ID;
+  name: string;
+  category: ClothingCategory;
+  colorFamily: ColorFamily;
+  style: StylePreference[];
+  condition: Condition;
+  imageUrl?: string;
+  /** Where it came from, so the UI can label it honestly. */
+  origin?: 'analysis' | 'manual';
+};
+
+export const isPendingItemId = (id: string) => id.startsWith(PENDING_ITEM_PREFIX);
+
 export interface OutfitPreferences {
   occasion: Occasion;
   style: StylePreference;
@@ -240,8 +264,13 @@ export interface OutfitPreferences {
   comfortPriority: boolean;
   useUnderusedItems: boolean;
   avoidColors: ColorFamily[];
-  /** Wardrobe item ids the user explicitly selected for this generation. */
+  /** Wardrobe item ids the user explicitly selected for this generation (may include `pending:`). */
   itemIds: ID[];
+  /**
+   * Garments that are not in the wardrobe yet — an analysed item the user has not saved. They join
+   * the pool for this request only.
+   */
+  extraItems?: OutfitCandidate[];
   notes?: string;
 }
 

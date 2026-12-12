@@ -8,6 +8,22 @@ const COLOR_FAMILIES = [
   'Neutral', 'White', 'Black', 'Blue', 'Green', 'Brown', 'Red', 'Pink', 'Yellow', 'Purple', 'Grey', 'Multicolour',
 ] as const;
 
+/*
+ * A garment that is not in the wardrobe yet — an analysed item the user is considering. Up to three,
+ * because the point is "would this go with what I own?", not importing a second wardrobe.
+ */
+export const outfitCandidateSchema = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().trim().min(1).max(120),
+  category: z.enum([
+    'Tops', 'Shirts', 'Trousers', 'Dresses', 'Jackets', 'Shoes', 'Bags', 'Accessories', 'Others',
+  ]),
+  colorFamily: z.enum(COLOR_FAMILIES),
+  style: z.array(z.enum(STYLES)).max(6).default([]),
+  condition: z.enum(['New with tags', 'Excellent', 'Good', 'Fair', 'Worn']),
+  imageUrl: z.string().max(500).optional(),
+});
+
 export const preferencesSchema = z.object({
   occasion: z.enum(OCCASIONS),
   style: z.enum(STYLES),
@@ -17,6 +33,7 @@ export const preferencesSchema = z.object({
   useUnderusedItems: z.boolean().default(false),
   avoidColors: z.array(z.enum(COLOR_FAMILIES)).max(8).default([]),
   itemIds: z.array(z.string().min(1)).max(60).default([]),
+  extraItems: z.array(outfitCandidateSchema).max(3).default([]),
   notes: z.string().trim().max(400).optional(),
 });
 

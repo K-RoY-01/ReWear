@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 84 backend integration tests (Supertest + Vitest), 98 frontend unit/component tests |
+| **Tests** | 84 backend integration tests (Supertest + Vitest), 104 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -309,6 +309,14 @@ avoid) go to `POST /api/ai/recommend-outfits`. The response is validated such th
 every outfit belongs to the requesting user** — the server rejects forged ids and records the request
 in `OutfitRecommendation` as an audit trail. Saving an outfit de-duplicates identical combinations and
 links exactly the owned items.
+
+**Garments that are not in the wardrobe yet.** Analysing a garment does not add it to the wardrobe.
+If the user wants to see what it would look like with the clothes they already own, the analyzer
+result page offers **"Preview outfits with this item"**, which opens the recommender in
+`?preview=1` mode. The garment travels as `OutfitPreferences.extraItems` (max 3) under an id prefixed
+`pending:`, joins the candidate pool for that one request, and is forced into every outfit returned.
+It is **never written to the wardrobe**, and an outfit containing it **cannot be saved** until the
+garment is saved for real — `save()` and the API both refuse with an explanation.
 
 ### 6.3 Circular Marketplace
 
@@ -620,7 +628,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 98 frontend tests
+npm test                    # 104 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by

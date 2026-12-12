@@ -51,17 +51,38 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
     orderBy: { createdAt: 'desc' },
   });
 
-  if (owned.length < 2) {
+  /*
+   * A garment the user just analysed but has not saved yet. It is not owned, so it cannot be
+   * "validated against the wardrobe" — but "would this go with what I already own?" is exactly the
+   * question the analyzer puts in someone's head, so it is allowed into this one request under a
+   * `pending:` id and nowhere else.
+   */
+  const pending = (input.preferences.extraItems ?? []).map((candidate) => ({
+    id: candidate.id,
+    name: candidate.name,
+    category: categoryMap.toDb(candidate.category),
+    colorFamily: colorFamilyMap.toDb(candidate.colorFamily),
+    style: candidate.style,
+    condition: conditionMap.toDb(candidate.condition),
+    _count: { wearEvents: 0 },
+  }));
+
+  if (pending.some((item) => !item.id.startsWith('pending:'))) {
+    throw badRequest('Preview garments must be identified with a pending id.');
+  }
+
+  if (owned.length < 2 && pending.length === 0) {
     throw badRequest(
       'Add at least two items to your wardrobe before generating outfits — recommendations are built only from clothes you own.',
     );
   }
 
-  const ownedIds = new Set(owned.map((item) => item.id));
+  // Both real wardrobe items and preview garments can be selected; anything else is not styled.
+  const selectable = [...pending, ...owned];
+  const selectableIds = new Set(selectable.map((item) => item.id));
 
-  // Explicitly requested items must belong to the user.
   const requested = input.preferences.itemIds ?? [];
-  const invalidRequested = requested.filter((id) => !ownedIds.has(id));
+  const invalidRequested = requested.filter((id) => !selectableIds.has(id));
   if (invalidRequested.length > 0) {
     throw badRequest(
       'Some selected items have left your wardrobe, so they cannot be styled. Refresh the page and choose again.',
@@ -75,8 +96,8 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
    * the choice). The rest of the wardrobe stays available as supporting pieces, so a single pick does
    * not produce a wardrobe of two.
    */
-  const eligible = owned;
-  const mustInclude = owned
+  const eligible = selectable;
+  const mustInclude = selectable
     .filter((item) => requested.includes(item.id))
     .map((item) => ({ id: item.id, name: item.name }));
 
@@ -167,16 +188,16 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
   }
 
   /**
-   * Validation gate: keep only ids the user owns, drop outfits that fall below
-   * two valid items, and de-duplicate combinations. Nothing the model invented
-   * can reach a response.
+   * Validation gate: keep only ids the user owns (or a preview garment they explicitly sent), drop
+   * outfits that fall below two valid items, and de-duplicate combinations. Nothing the model
+   * invented can reach a response.
    */
   const seen = new Set<string>();
   const outfits: OutfitRecommendation[] = [];
 
   for (const outfit of rawOutfits) {
-    const validIds = outfit.itemIds.filter((id) => ownedIds.has(id));
-    const invalid = outfit.itemIds.filter((id) => !ownedIds.has(id));
+    const validIds = outfit.itemIds.filter((id) => selectableIds.has(id));
+    const invalid = outfit.itemIds.filter((id) => !selectableIds.has(id));
     rejectedItemIds = [...new Set([...rejectedItemIds, ...invalid])];
 
     if (validIds.length < 2) continue;
@@ -217,7 +238,7 @@ export async function recommend(input: RecommendInput): Promise<OutfitRecommenda
     });
 
     for (const outfit of anchored) {
-      const validIds = outfit.itemIds.filter((id) => ownedIds.has(id));
+      const validIds = outfit.itemIds.filter((id) => selectableIds.has(id));
       if (validIds.length < 2) continue;
       outfits.push({
         id: `rec_${outfits.length + 1}_${Date.now()}`,
@@ -304,6 +325,16 @@ export interface SaveOutfitInput {
 }
 
 export async function save(input: SaveOutfitInput) {
+  /*
+   * A saved outfit must point at real garments. Storing a `pending:` id would leave a look that
+   * references nothing, so the preview has to be saved to the wardrobe first.
+   */
+  if (input.itemIds.some((id) => id.startsWith('pending:'))) {
+    throw badRequest(
+      'This look includes a garment that is not in your wardrobe yet. Save it to your wardrobe first, then save the outfit.',
+    );
+  }
+
   const unique = [...new Set(input.itemIds)];
   if (unique.length < 2) {
     throw badRequest('An outfit needs at least two wardrobe items.');

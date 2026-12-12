@@ -9,7 +9,7 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 12 | 84 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 20 | 98 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| Frontend unit and component tests | 21 | 104 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
 | **Total** | **32** | **182** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
@@ -100,6 +100,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `marketplace-currency.test.ts` | 3 | Prices are taka end to end; legacy USD listings are relabelled on load |
 | `profile-email.test.ts` | 6 | A changed email is saved, normalised, uniqueness-checked, and works at sign-in |
 | `marketplace-location-filter.test.tsx` | 8 | Location is a live search: partial words match, suggestions fill the field, free text still filters |
+| `outfit-pending-item.test.ts` | 6 | A garment that was analysed but never saved can be styled against the wardrobe, is never written to it, and blocks saving the look |
 | `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when it is delivered, and cancelling re-lists the item |
 
 ## What is not covered by automation
