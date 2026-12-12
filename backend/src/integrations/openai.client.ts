@@ -8,6 +8,7 @@ import OpenAI from 'openai';
 import { config } from '../config/env';
 import { logger } from '../utils/logger';
 import { aiInvalidResponse, aiQuotaExhausted, aiUnavailable } from '../utils/errors';
+import { RETRY_DELAY_MS, isRetryableProviderError } from './retry-policy';
 
 let client: OpenAI | null = null;
 
@@ -24,15 +25,29 @@ function getClient(): OpenAI {
       ...(config.ai.baseUrl ? { baseURL: config.ai.baseUrl } : {}),
       timeout: config.ai.timeoutMs,
       /*
-       * Free tiers answer with a transient 429 when requests arrive in bursts (Gemini and Groq
-       * both cap requests per minute). The SDK retries with exponential backoff, so two retries
-       * ride out a short burst instead of dropping straight to the sample engine. A hard quota
-       * refusal still fails fast: it is not retried, because it is translated below.
+       * Retries are handled explicitly by `withOneRetry` below, not by the SDK. The SDK retries
+       * *timeouts* as well as rate limits, which multiplied the worst case to attempts x timeout
+       * and made slow-but-healthy analyses look like a client-side timeout.
        */
-      maxRetries: 2,
+      maxRetries: 0,
     });
   }
   return client;
+}
+
+/**
+ * Runs a provider call once, and once more only if the provider answered quickly with a transient
+ * refusal (429/5xx). See `retry-policy.ts` for why a timeout is never retried.
+ */
+async function withOneRetry<T>(label: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isRetryableProviderError(error)) throw error;
+    logger.warn({ err: error }, `${label}: provider asked us to retry; waiting ${RETRY_DELAY_MS}ms`);
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    return run();
+  }
 }
 
 export interface VisionRequest {
@@ -52,7 +67,8 @@ export async function requestVisionCompletion(input: VisionRequest): Promise<str
   const openai = getClient();
 
   try {
-    const response = await openai.chat.completions.create(
+    const response = await withOneRetry('openai vision request', () =>
+      openai.chat.completions.create(
       {
         model: config.ai.model,
         temperature: 0.2,
@@ -76,6 +92,7 @@ export async function requestVisionCompletion(input: VisionRequest): Promise<str
         ],
       },
       { timeout: config.ai.timeoutMs },
+      ),
     );
 
     const text = response.choices[0]?.message?.content;
@@ -143,7 +160,8 @@ export interface TextRequest {
 export async function requestTextCompletion(input: TextRequest): Promise<string> {
   const openai = getClient();
   try {
-    const response = await openai.chat.completions.create(
+    const response = await withOneRetry('openai text request', () =>
+      openai.chat.completions.create(
       {
         model: config.ai.model,
         temperature: 0.5,
@@ -155,6 +173,7 @@ export async function requestTextCompletion(input: TextRequest): Promise<string>
         ],
       },
       { timeout: config.ai.timeoutMs },
+      ),
     );
     const text = response.choices[0]?.message?.content;
     if (!text) throw aiInvalidResponse('The AI service returned an empty result.');

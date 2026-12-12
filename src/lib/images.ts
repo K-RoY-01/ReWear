@@ -49,12 +49,7 @@ function readAsDataUrl(file: File): Promise<string> {
 async function compressToDataUrl(file: File, maxEdge = 1100, quality = 0.82): Promise<string> {
   const dataUrl = await readAsDataUrl(file);
   try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new ImageValidationError('That image could not be decoded.'));
-      img.src = dataUrl;
-    });
+    const image = await loadImage(dataUrl);
 
     const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
     const canvas = document.createElement('canvas');
@@ -69,6 +64,52 @@ async function compressToDataUrl(file: File, maxEdge = 1100, quality = 0.82): Pr
   }
 }
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new ImageValidationError('That image could not be decoded.'));
+    img.src = src;
+  });
+}
+
+/** Longest edge kept when re-encoding before upload. Enough detail for analysis, a fraction of the bytes. */
+const UPLOAD_MAX_EDGE = 1600;
+const UPLOAD_JPEG_QUALITY = 0.85;
+const COMPRESS_ABOVE_BYTES = 500 * 1024;
+
+/**
+ * Phone photos are 3-6 MB. The API stores exactly what it receives, and the analysis step inlines the
+ * stored file as a base64 data URL for the AI provider — so a 4 MB photo becomes ~5.5 MB of request
+ * body and adds seconds to every analysis, sometimes pushing it past the client's timeout.
+ * Re-encode anything over 500 KB to a 1600 px JPEG before it is uploaded. Failure to compress is not
+ * failure to upload: the original is sent instead.
+ */
+async function shrinkForUpload(file: File): Promise<File> {
+  if (typeof document === 'undefined' || file.size <= COMPRESS_ABOVE_BYTES) return file;
+  try {
+    const image = await loadImage(await readAsDataUrl(file));
+    const scale = Math.min(1, UPLOAD_MAX_EDGE / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    // Flat white behind the image so a transparent PNG does not turn black when it becomes a JPEG.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', UPLOAD_JPEG_QUALITY),
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, '');
+    return new File([blob], `${name}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadImage(
   file: File,
   purpose: UploadPurpose = 'wardrobe',
@@ -79,7 +120,7 @@ export async function uploadImage(
   // 1. Backend-managed upload (API mode).
   if (!config.isDemo) {
     const body = new FormData();
-    body.append('image', file);
+    body.append('image', await shrinkForUpload(file));
     const stored = await apiClient.upload<{ url: string }>(
       `${endpoints.uploads.image}?purpose=${purpose}`,
       body,
