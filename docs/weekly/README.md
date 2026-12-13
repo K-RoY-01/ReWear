@@ -61,3 +61,4 @@ Open the pull request link that the push prints, then create the matching issue 
 | Week | Dates | File | Theme |
 | --- | --- | --- | --- |
 | 01 | 2026-11-02 → 2026-11-08 | [week-01.md](week-01.md) | SRS completed; repository maintenance set up |
+| 02 | 2026-12-08 → 2026-12-14 | [week-02.md](week-02.md) | Repository live; CI green; first two pull requests merged |
