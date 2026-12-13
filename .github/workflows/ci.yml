@@ -38,6 +38,14 @@ jobs:
         # the Pages deployment serves. API mode is configured at deploy time.
         run: npm run build
 
+      - name: Verify the build output
+        # A green build step is not proof that the bundle exists: check the two
+        # things the Pages deployment needs before reporting success.
+        run: |
+          test -f dist/index.html || { echo "::error::dist/index.html was not produced"; exit 1; }
+          test -d dist/assets   || { echo "::error::dist/assets was not produced";   exit 1; }
+          echo "Build output present: $(du -sh dist | cut -f1)"
+
   backend:
     name: API — typecheck and integration tests
     runs-on: ubuntu-latest
