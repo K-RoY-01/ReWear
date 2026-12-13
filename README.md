@@ -3,7 +3,7 @@
 [![CI](https://github.com/K-RoY-01/ReWear/actions/workflows/ci.yml/badge.svg)](https://github.com/K-RoY-01/ReWear/actions/workflows/ci.yml)
 [![Deploy to GitHub Pages](https://github.com/K-RoY-01/ReWear/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/K-RoY-01/ReWear/actions/workflows/deploy-pages.yml)
 
-> **Documentation:** [index of all documents](docs/README.md) · [requirements specification](docs/srs/ReWear-SRS.docx) · [testing](docs/TESTING.md) · [weekly updates](docs/weekly/README.md) · [repository guide](docs/GITHUB-SUBMISSION-GUIDE.md)
+> **Documentation:** [index of all documents](docs/README.md) · [requirements specification](docs/srs/ReWear-SRS.docx) · [testing](docs/TESTING.md) · [weekly updates](docs/weekly/README.md) · [repository guide](docs/GITHUB-SUBMISSION-GUIDE.md) · [project board](https://github.com/users/simanta7/projects/1)
 
 A full-stack application that helps people get more wear out of the clothes they already own. It
 combines an AI-assisted clothing lifecycle analyzer, an AI-assisted outfit recommender, a circular
