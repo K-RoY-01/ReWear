@@ -8,9 +8,9 @@ passing run lives.
 
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
-| Backend integration and unit tests | 13 | 88 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
+| Backend integration and unit tests | 14 | 92 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
 | Frontend unit and component tests | 24 | 120 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **37** | **208** | | |
+| **Total** | **38** | **212** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -80,6 +80,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `marketplace.test.ts` | 17 | Listings, requests, transitions, ownership, conflict cases |
 | `sustainability.test.ts` | 9 | Score calculation, per-action caps, levels, disclaimer |
 | `outfits.test.ts` | 7 | Recommendation, rejected item identifiers, saved outfits |
+| `outfit-preview-garments.test.ts` | 4 | Preview garments: the cap of three, the `pending:` marker, and unowned `itemIds` |
 | `wardrobe-analysis.test.ts` | 8 | Item CRUD, wear logging, analysis persistence, ownership |
 | `uploads.test.ts` | 4 | Type and size limits, upload-asset registry |
 | `provider-image.test.ts` | 5 | Image payload handling for the AI provider |
