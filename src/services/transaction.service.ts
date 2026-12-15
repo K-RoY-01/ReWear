@@ -183,6 +183,38 @@ export const transactionService = {
         give(request?.offeredItemId, listing?.sellerId ?? '', record.participantNames[0] ?? 'another member');
       }
 
+      /*
+       * A sale and a donation are handovers too. Only the exchange branch above moved the garment,
+       * so a buyer or a recipient ended up with nothing in their wardrobe while the seller's row was
+       * relabelled — the transaction claimed an outcome the receiver never got.
+       */
+      if (record.type === 'Resale Interest' || record.type === 'Donation') {
+        const source = listing?.wardrobeItemId
+          ? db.wardrobe.find((item) => item.id === listing.wardrobeItemId)
+          : undefined;
+        const receiverId =
+          record.requesterId ??
+          record.participantIds.find((id) => id !== record.ownerId) ??
+          null;
+        const fromName = record.participantNames[0] ?? 'another member';
+
+        if (source && receiverId && receiverId !== source.ownerId) {
+          db.wardrobe.push({
+            ...source,
+            id: uid('item'),
+            ownerId: receiverId,
+            lifeCycleStatus: 'In wardrobe',
+            wearCount: 0,
+            addedAt: nowIso(),
+            notes:
+              record.type === 'Donation'
+                ? `Received as a donation from ${fromName}.`
+                : `Purchased from ${fromName}.`,
+          });
+          source.lifeCycleStatus = record.type === 'Donation' ? 'Donated' : 'Resold';
+        }
+      }
+
       // The circular outcome is only recorded once it has actually happened.
       db.activities.unshift({
         id: uid('act'),
