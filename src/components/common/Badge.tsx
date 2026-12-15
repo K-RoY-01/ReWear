@@ -151,7 +151,7 @@ export function LifecycleStatusBadge({ status }: { status: string }) {
 
 const DELIVERY_STATE_TONES: Record<string, BadgeTone> = {
   Due: 'warning',
-  Dispatched: 'info',
+  Dispatched: 'sky',
   Delivered: 'success',
   Returned: 'neutral',
   Cancelled: 'neutral',
