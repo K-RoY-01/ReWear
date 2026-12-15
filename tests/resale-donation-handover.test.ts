@@ -79,7 +79,7 @@ function arrange(handover: Handover, me: string) {
         transactionId: handover.id,
         buyerId: other.id,
         sellerId: me,
-        status: 'Due',
+        status: 'Dispatched',
         amount: 1200,
         currency: 'BDT',
         recipientName: 'Other',
@@ -107,6 +107,9 @@ describe('a completed sale or donation hands the garment over', () => {
       me,
     );
 
+    // The buyer is the one who confirms a sale arrived.
+    const buyerId = readDb((db) => db.users.find((user) => user.id !== me)!.id);
+    writeSession({ userId: buyerId, mode: 'demo', startedAt: new Date().toISOString() });
     await transactionService.complete('txn-sale');
 
     const db = readDb((state) => state);
@@ -149,6 +152,8 @@ describe('a completed sale or donation hands the garment over', () => {
       me,
     );
 
+    const buyerId = readDb((db) => db.users.find((user) => user.id !== me)!.id);
+    writeSession({ userId: buyerId, mode: 'demo', startedAt: new Date().toISOString() });
     await transactionService.complete('txn-sale-2');
 
     const mine = readDb((db) => db.wardrobe.filter((item) => item.ownerId === me && item.id === 'shirt-3'));

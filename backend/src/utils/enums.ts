@@ -244,7 +244,9 @@ export const transactionStatusMap = biMap(
 export const deliveryStatusMap = biMap(
   [
     ['DUE', 'Due'],
+    ['DISPATCHED', 'Dispatched'],
     ['DELIVERED', 'Delivered'],
+    ['RETURNED', 'Returned'],
     ['CANCELLED', 'Cancelled'],
   ] as const,
   'Unknown delivery status',

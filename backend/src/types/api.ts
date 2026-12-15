@@ -374,7 +374,7 @@ export interface CircularTransaction {
 
 /* -------------------------------- deliveries ------------------------------- */
 
-export type DeliveryStatus = 'Due' | 'Delivered' | 'Cancelled';
+export type DeliveryStatus = 'Due' | 'Dispatched' | 'Delivered' | 'Returned' | 'Cancelled';
 
 /** Everything a courier needs. Free text, because that is what an address really is. */
 export interface DeliveryAddress {

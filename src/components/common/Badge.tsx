@@ -151,13 +151,20 @@ export function LifecycleStatusBadge({ status }: { status: string }) {
 
 const DELIVERY_STATE_TONES: Record<string, BadgeTone> = {
   Due: 'warning',
+  Dispatched: 'info',
   Delivered: 'success',
+  Returned: 'neutral',
   Cancelled: 'neutral',
 };
 
 /** Delivery state, shown next to the sale it belongs to. */
 export function DeliveryBadge({ state, size = 'sm' }: { state: string; size?: 'sm' | 'md' }) {
-  const label = state === 'Due' ? 'Cash on delivery' : state;
+  const label =
+    state === 'Due'
+      ? 'Cash on delivery'
+      : state === 'Dispatched'
+        ? 'On its way'
+        : state;
   return (
     <Badge tone={DELIVERY_STATE_TONES[state] ?? 'neutral'} size={size} dot>
       {label}

@@ -17,7 +17,10 @@ export async function detail(req: Request, res: Response) {
 }
 
 export async function setStatus(req: Request, res: Response) {
-  const status = req.body.status as 'Completed' | 'Cancelled';
+  const status = req.body.status as 'Dispatched' | 'Completed' | 'Cancelled';
+  if (status === 'Dispatched') {
+    return ok(res, await transactionService.dispatch(userId(req), req.params.id as string), 'Order marked as dispatched.');
+  }
   if (status === 'Completed') {
     return ok(res, await transactionService.complete(userId(req), req.params.id as string), 'Transaction completed.');
   }

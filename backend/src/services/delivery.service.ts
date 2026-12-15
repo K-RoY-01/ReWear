@@ -132,7 +132,8 @@ export async function markDeliveredInTx(
     where: { transactionId },
     select: { id: true, status: true, buyerId: true, amount: true, currency: true },
   });
-  if (!delivery || delivery.status !== 'DUE') return;
+  // A legacy order may still complete straight from DUE; a two-party one comes from DISPATCHED.
+  if (!delivery || !['DUE', 'DISPATCHED'].includes(delivery.status)) return;
 
   await tx.delivery.update({
     where: { id: delivery.id },
@@ -150,6 +151,38 @@ export async function markDeliveredInTx(
   });
 }
 
+/**
+ * The seller saying the garment is on its way — the first half of a two-party handover.
+ *
+ * Only the seller can do this, and only from DUE. The order is not complete: nothing is collected
+ * and no activity is logged until the buyer confirms receipt.
+ */
+export async function markDispatchedInTx(
+  tx: Prisma.TransactionClient,
+  transactionId: string,
+): Promise<void> {
+  const delivery = await tx.delivery.findUnique({
+    where: { transactionId },
+    select: { id: true, status: true, buyerId: true, amount: true, currency: true },
+  });
+  if (!delivery || delivery.status !== 'DUE') return;
+
+  await tx.delivery.update({
+    where: { id: delivery.id },
+    data: { status: 'DISPATCHED', dispatchedAt: new Date() },
+  });
+
+  await notificationService.notify(tx, {
+    userId: delivery.buyerId,
+    type: 'SUSTAINABILITY',
+    title: 'On its way',
+    message: `Your order is on its way. Confirm when it arrives and ${delivery.currency} ${Number(delivery.amount)} is collected on delivery.`,
+    href: '/app/transactions',
+    relatedEntityId: delivery.id,
+    relatedEntityType: 'delivery',
+  });
+}
+
 export async function cancelInTx(
   tx: Prisma.TransactionClient,
   transactionId: string,
@@ -158,18 +191,26 @@ export async function cancelInTx(
     where: { transactionId },
     select: { id: true, status: true, buyerId: true },
   });
-  if (!delivery || delivery.status !== 'DUE') return;
+  if (!delivery || !['DUE', 'DISPATCHED'].includes(delivery.status)) return;
+
+  /*
+   * A order the courier already left with is returned, not cancelled: the garment never reached the
+   * buyer, so the seller keeps it and the listing goes back up.
+   */
+  const returned = delivery.status === 'DISPATCHED';
 
   await tx.delivery.update({
     where: { id: delivery.id },
-    data: { status: 'CANCELLED', cancelledAt: new Date() },
+    data: { status: returned ? 'RETURNED' : 'CANCELLED', cancelledAt: new Date() },
   });
 
   await notificationService.notify(tx, {
     userId: delivery.buyerId,
     type: 'REQUEST_STATUS',
-    title: 'Delivery cancelled',
-    message: 'The sale was cancelled, so nothing will be delivered and no cash is due.',
+    title: returned ? 'Delivery returned' : 'Delivery cancelled',
+    message: returned
+      ? 'You declined the delivery, so the garment goes back to the seller and no cash is due.'
+      : 'The sale was cancelled, so nothing will be delivered and no cash is due.',
     href: '/app/transactions',
     relatedEntityId: delivery.id,
     relatedEntityType: 'delivery',
@@ -206,8 +247,8 @@ export async function summary(userId: string) {
   return {
     collected: total('Delivered'),
     collectedCount: count('Delivered'),
-    due: total('Due'),
-    dueCount: count('Due'),
+    due: total('Due') + total('Dispatched'),
+    dueCount: count('Due') + count('Dispatched'),
     currency: rows[0]?.currency ?? 'BDT',
   };
 }

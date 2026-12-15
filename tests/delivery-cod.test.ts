@@ -57,6 +57,14 @@ function saleListing(id: string, sellerId: string, price = 500): MarketplaceList
   } as unknown as MarketplaceListing;
 }
 
+/** The seller sends it, then the buyer confirms — a sale takes both sides to close. */
+async function dispatchThenConfirm(transactionId: string, buyerId: string, sellerId: string) {
+  writeSession({ userId: sellerId, mode: 'demo', startedAt: new Date().toISOString() });
+  await transactionService.dispatch(transactionId);
+  writeSession({ userId: buyerId, mode: 'demo', startedAt: new Date().toISOString() });
+  return transactionService.complete(transactionId);
+}
+
 describe('cash on delivery', () => {
   let me = '';
   let sellerId = '';
@@ -144,10 +152,11 @@ describe('cash on delivery', () => {
     await expect(transactionService.complete(transactionId)).rejects.toThrow(/no delivery booked/i);
   });
 
-  it('marks the cash collected when the order is delivered', async () => {
+  it('marks the cash collected when the buyer confirms the order arrived', async () => {
     const { delivery, transactionId } = await deliveryService.buy(listing, ADDRESS);
 
-    const completed = await transactionService.complete(transactionId);
+    const buyerId = currentUserId();
+    const completed = await dispatchThenConfirm(transactionId, buyerId, sellerId);
     expect(completed.status).toBe('Completed');
 
     const after = readDb((db) => db.deliveries.find((entry) => entry.id === delivery.id));
@@ -196,7 +205,8 @@ describe('cash on delivery', () => {
     const delivery = await deliveryService.bookForTransaction(transaction, ADDRESS);
     expect(delivery.status).toBe('Due');
 
-    const completed = await transactionService.complete(transactionId);
+    const buyerId = currentUserId();
+    const completed = await dispatchThenConfirm(transactionId, buyerId, sellerId);
     expect(completed.status).toBe('Completed');
   });
 
@@ -205,7 +215,9 @@ describe('cash on delivery', () => {
     const second = saleListing('listing-cod-2', sellerId, 300);
     writeDb((db) => db.listings.unshift(second));
     await deliveryService.buy(second, ADDRESS);
-    await transactionService.complete(first.transactionId);
+
+    const buyerId = currentUserId();
+    await dispatchThenConfirm(first.transactionId, buyerId, sellerId);
 
     writeSession({ userId: sellerId, mode: 'demo', startedAt: new Date().toISOString() });
 

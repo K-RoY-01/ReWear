@@ -68,7 +68,7 @@ export const respondRequestSchema = z.object({
 });
 
 export const transactionStatusSchema = z.object({
-  status: z.enum(['Completed', 'Cancelled']),
+  status: z.enum(['Dispatched', 'Completed', 'Cancelled']),
 });
 
 export const listingQuerySchema = z.object({
