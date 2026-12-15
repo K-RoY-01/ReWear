@@ -116,6 +116,32 @@ export async function complete(userId: string, id: string): Promise<CircularTran
     // The cash is collected when the garment arrives, so the order closes with the transaction.
     await deliveryService.markDeliveredInTx(tx, transaction.id);
 
+    /*
+     * A sale and a donation are handovers too, and only the exchange branch used to move the
+     * garment. The giver's row was relabelled and the receiver's wardrobe stayed empty, so the
+     * transaction recorded an outcome that never reached the person it was for.
+     *
+     * This runs before the lifecycle block below so the source is still in the giver's wardrobe
+     * when the copy is made; both write the same retiring status, so the order is harmless.
+     */
+    if (
+      transaction.transactionType === 'RESALE_INTEREST' ||
+      transaction.transactionType === 'DONATION'
+    ) {
+      const ownerItemId = transaction.listing.clothingItemId;
+      if (ownerItemId) {
+        const isSale = transaction.transactionType === 'RESALE_INTEREST';
+        await transferGarment(tx, {
+          fromItemId: ownerItemId,
+          toUserId: transaction.participantId,
+          note: isSale
+            ? `Purchased from ${transaction.owner.name}.`
+            : `Received as a donation from ${transaction.owner.name}.`,
+          retireAs: isSale ? 'RESOLD' : 'DONATED',
+        });
+      }
+    }
+
     // Reflect the outcome on the linked wardrobe item where there is one.
     if (transaction.listing.clothingItemId) {
       const nextStatus =
@@ -298,7 +324,13 @@ function describeActivity(
  */
 async function transferGarment(
   tx: Prisma.TransactionClient,
-  input: { fromItemId: string; toUserId: string; note: string },
+  input: {
+    fromItemId: string;
+    toUserId: string;
+    note: string;
+    /** How the original leaves the giver's wardrobe: an exchange, a sale or a donation. */
+    retireAs?: 'EXCHANGED' | 'RESOLD' | 'DONATED';
+  },
 ) {
   const source = await tx.clothingItem.findUnique({
     where: { id: input.fromItemId },
@@ -306,7 +338,7 @@ async function transferGarment(
   if (!source) return;
 
   // Already left this wardrobe in an earlier completion — do not hand over a second copy.
-  if (source.lifecycleStatus === 'EXCHANGED') return;
+  if (['EXCHANGED', 'RESOLD', 'DONATED'].includes(source.lifecycleStatus)) return;
 
   await tx.clothingItem.create({
     data: {
@@ -330,6 +362,6 @@ async function transferGarment(
 
   await tx.clothingItem.update({
     where: { id: source.id },
-    data: { lifecycleStatus: 'EXCHANGED' },
+    data: { lifecycleStatus: input.retireAs ?? 'EXCHANGED' },
   });
 }
