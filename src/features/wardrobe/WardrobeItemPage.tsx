@@ -34,6 +34,7 @@ import {
   CLOTHING_CATEGORIES,
   COLOR_FAMILIES,
   CONDITIONS,
+  DEPARTED_LIFE_CYCLE_STATUSES,
   PATTERNS,
   STYLE_TAGS,
   type ClothingItem,
@@ -140,7 +141,12 @@ export default function WardrobeItemPage() {
 
   const relatedOutfits = (outfitsQuery.data ?? []).filter((outfit) => outfit.itemIds.includes(item.id));
   const confidence = item.analysis?.confidence ?? {};
-  const donationBlocked = item.lifeCycleStatus === 'Donated';
+  /*
+   * A garment that has been sold, swapped, donated or recycled keeps its row for history, but it is no
+   * longer something the user owns: it cannot be worn, offered for donation or listed again.
+   */
+  const hasDeparted = DEPARTED_LIFE_CYCLE_STATUSES.includes(item.lifeCycleStatus);
+  const donationBlocked = hasDeparted;
   const canCompleteRepair = item.lifeCycleStatus === 'Needs repair';
 
   const openEdit = () => {
@@ -242,7 +248,7 @@ export default function WardrobeItemPage() {
                 variant="primary"
                 onClick={() => wearMutation.mutate()}
                 loading={wearMutation.isPending}
-                disabled={item.lifeCycleStatus === 'Donated' || item.lifeCycleStatus === 'Recycled'}
+                disabled={hasDeparted}
               >
                 <Check className="h-4 w-4" aria-hidden />
                 Record a wear
@@ -285,7 +291,8 @@ export default function WardrobeItemPage() {
                 to={`/app/marketplace/new?itemId=${item.id}`}
                 size="md"
                 variant="outline"
-                className={item.lifeCycleStatus === 'Donated' ? 'pointer-events-none opacity-50' : undefined}
+                className={hasDeparted ? 'pointer-events-none opacity-50' : undefined}
+                aria-disabled={hasDeparted}
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden />
                 Create listing

@@ -176,6 +176,28 @@ export const transactionService = {
         }
       }
 
+      /*
+       * A swap needs two garments. Completing an exchange where one side has nothing to give handed
+       * the owner's item to the other person and left the owner with nothing — an exchange that
+       * emptied one wardrobe.
+       */
+      if (record.type === 'Exchange') {
+        const request = record.requestId
+          ? db.requests.find((entry) => entry.id === record.requestId)
+          : undefined;
+        const listed = db.listings.find((entry) => entry.id === record.listingId);
+        const missing = !listed?.wardrobeItemId
+          ? 'the listing is not linked to a wardrobe item'
+          : !request?.offeredItemId
+            ? 'the requester did not offer a garment in return'
+            : null;
+        if (missing) {
+          throw new Error(
+            `This exchange cannot be completed: ${missing}. A swap needs a garment from each side.`,
+          );
+        }
+      }
+
       record.status = 'Completed';
       record.completedAt = nowIso();
 

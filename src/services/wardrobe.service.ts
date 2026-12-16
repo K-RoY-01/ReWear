@@ -9,6 +9,7 @@ import type {
   SustainabilityActivity,
   WardrobeFilters,
 } from '@/types';
+import { DEPARTED_LIFE_CYCLE_STATUSES } from '@/types';
 
 export type NewClothingItem = Omit<
   ClothingItem,
@@ -178,7 +179,16 @@ export const wardrobeService = {
         await apiClient.post<ClothingItem>(endpoints.wardrobe.wear(id), {}),
       );
     }
-    requireOwnedItem(id);
+    const owned = requireOwnedItem(id);
+    /*
+     * Rows stay after a garment leaves the wardrobe, because their history belongs there. Wearing one
+     * is not history — it would credit a garment the user no longer owns.
+     */
+    if (DEPARTED_LIFE_CYCLE_STATUSES.includes(owned.lifeCycleStatus)) {
+      throw new Error(
+        `“${owned.name}” has left your wardrobe, so it can no longer be logged as worn.`,
+      );
+    }
     await latency();
     const updated = writeDb((db) => {
       const target = db.wardrobe.find((entry) => entry.id === id && entry.ownerId === currentUserId())!;

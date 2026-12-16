@@ -23,6 +23,26 @@ async function createListing(user: TestUser, overrides: Record<string, unknown> 
   return response.body.data;
 }
 
+/** A garment in the user's wardrobe, so a listing or a swap can point at something real. */
+async function wardrobeItem(user: TestUser, name: string) {
+  const imageUrl = await fakeUpload(user.id);
+  const response = await user
+    .auth(request(getApp()).post('/api/wardrobe'))
+    .send({
+      name,
+      category: 'Shirts',
+      color: 'Blue',
+      colorFamily: 'Blue',
+      pattern: 'Solid',
+      style: ['Classic'],
+      material: 'Cotton',
+      condition: 'Good',
+      imageUrl,
+    })
+    .expect(201);
+  return response.body.data as { id: string; name: string };
+}
+
 describe('marketplace: listings, requests and transactions', () => {
   beforeAll(async () => {
     await resetDatabase();
@@ -338,10 +358,14 @@ describe('marketplace: listings, requests and transactions', () => {
   it('completing writes exactly one activity, even if attempted twice', async () => {
     const owner = await createUser();
     const requester = await createUser();
-    const listing = await createListing(owner);
+    // Both sides of a swap bring a garment: the listing is linked to the owner's, the request offers
+    // the requester's. Completing with one side empty is refused (see departed-garment-guards).
+    const ownerItem = await wardrobeItem(owner, 'Owner swap shirt');
+    const requesterItem = await wardrobeItem(requester, 'Requester swap shirt');
+    const listing = await createListing(owner, { wardrobeItemId: ownerItem.id });
     const created = await requester
       .auth(request(getApp()).post('/api/requests'))
-      .send({ listingId: listing.id })
+      .send({ listingId: listing.id, offeredItemId: requesterItem.id })
       .expect(201);
     await owner
       .auth(request(getApp()).patch(`/api/requests/${created.body.data.id}/status`))

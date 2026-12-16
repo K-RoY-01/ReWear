@@ -12,6 +12,9 @@ import { categoryMap, colorFamilyMap, conditionMap, lifeCycleStatusMap, patternM
 import * as notificationService from './notification.service';
 import type { ClothingItem, WardrobeFilters } from '../types/api';
 
+/** Statuses that mean the garment has left the user's wardrobe. */
+const DEPARTED_ITEM_STATUSES: readonly string[] = ['DONATED', 'EXCHANGED', 'RESOLD', 'RECYCLED'];
+
 const withRelations = {
   analyses: { orderBy: { createdAt: 'desc' as const }, take: 1 },
   wearEvents: { orderBy: { wornAt: 'desc' as const }, take: 50 },
@@ -202,9 +205,18 @@ export async function remove(userId: string, id: string) {
 export async function recordWear(userId: string, id: string, notes?: string) {
   const item = await prisma.clothingItem.findFirst({
     where: { id, userId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, lifecycleStatus: true },
   });
   if (!item) throw notFound('That item is not in your wardrobe.');
+
+  /*
+   * Rows are kept after a garment is given away, sold or swapped, because their analyses, wear events
+   * and activities are history. Wearing one is not history — it would credit a garment the user no
+   * longer owns.
+   */
+  if (DEPARTED_ITEM_STATUSES.includes(item.lifecycleStatus)) {
+    throw badRequest(`“${item.name}” has left your wardrobe, so it can no longer be logged as worn.`);
+  }
 
   const wornAt = new Date();
 

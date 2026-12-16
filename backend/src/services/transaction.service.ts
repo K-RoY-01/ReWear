@@ -107,6 +107,25 @@ export async function complete(userId: string, id: string): Promise<CircularTran
     }
   }
 
+  /*
+   * A swap needs two garments. Completing an exchange where one side has nothing to give handed the
+   * owner's item to the other person and left the owner with nothing — an exchange that emptied one
+   * wardrobe. It is caught here, at the point where the garments actually move.
+   */
+  if (transaction.transactionType === 'EXCHANGE') {
+    const missing =
+      !transaction.listing.clothingItemId
+        ? 'the listing is not linked to a wardrobe item'
+        : !transaction.request?.offeredItemId
+          ? 'the requester did not offer a garment in return'
+          : null;
+    if (missing) {
+      throw conflict(
+        `This exchange cannot be completed: ${missing}. A swap needs a garment from each side.`,
+      );
+    }
+  }
+
   const completedAt = new Date();
 
   const row = await prisma.$transaction(async (tx) => {

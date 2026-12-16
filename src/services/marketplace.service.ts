@@ -2,7 +2,8 @@ import { config } from '@/constants/config';
 import { apiClient, resolveAssetUrl } from '@/lib/api-client';
 import { nowIso, uid } from '@/lib/utils';
 import { endpoints, type PaginatedListings } from '@/services/http/endpoints';
-import { latency, writeDb } from '@/services/demo/db';
+import { DEPARTED_LIFE_CYCLE_STATUSES } from '@/types';
+import { latency, readDb, writeDb } from '@/services/demo/db';
 import { currentUserId } from '@/services/session';
 import type {
   ClothingItem,
@@ -131,6 +132,22 @@ export const marketplaceService = {
       );
     }
     await latency();
+    /*
+     * A garment that has already been sold, swapped, donated or recycled cannot go back on the
+     * marketplace: the row exists so the history reads correctly, not so it can be offered again.
+     */
+    if (payload.wardrobeItemId) {
+      const source = readDb((db) =>
+        db.wardrobe.find(
+          (entry) => entry.id === payload.wardrobeItemId && entry.ownerId === seller.id,
+        ),
+      );
+      if (source && DEPARTED_LIFE_CYCLE_STATUSES.includes(source.lifeCycleStatus)) {
+        throw new Error(
+          `“${source.name}” has already left your wardrobe, so it cannot be listed again.`,
+        );
+      }
+    }
     const listing: MarketplaceListing = {
       id: uid('list'),
       title: payload.title,

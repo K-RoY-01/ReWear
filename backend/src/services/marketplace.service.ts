@@ -187,9 +187,17 @@ export async function create(userId: string, input: ListingInput): Promise<Marke
   if (input.wardrobeItemId) {
     const item = await prisma.clothingItem.findFirst({
       where: { id: input.wardrobeItemId, userId },
-      select: { id: true },
+      select: { id: true, name: true, lifecycleStatus: true },
     });
     if (!item) throw badRequest('That wardrobe item is not yours.');
+    /*
+     * A garment that has already been sold, swapped, donated or recycled cannot go back on the
+     * marketplace. The row stays so the history reads correctly; listing it again would offer
+     * something the user no longer has.
+     */
+    if (['DONATED', 'EXCHANGED', 'RESOLD', 'RECYCLED'].includes(item.lifecycleStatus)) {
+      throw badRequest(`“${item.name}” has already left your wardrobe, so it cannot be listed again.`);
+    }
     clothingItemId = item.id;
   }
 
