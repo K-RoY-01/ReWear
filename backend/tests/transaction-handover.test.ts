@@ -3,12 +3,15 @@ import request from 'supertest';
 import { createUser, fakeUpload, getApp, prisma, resetDatabase, type TestUser } from './helpers';
 
 /**
- * A sale and a donation both hand a garment over. Only the exchange branch ever moved it: the
- * giver's wardrobe row was relabelled and the receiver got nothing, so the transaction recorded an
- * outcome that never reached the person it was for.
+ * Handover, end to end.
  *
- * These tests drive the real API — listing with a linked wardrobe item, request, acceptance,
- * completion — and then read the receiver's wardrobe back.
+ * Two bugs are pinned here. A sale or donation never moved the garment — only an exchange did — so
+ * the receiver's wardrobe stayed empty. And a sale closed the moment either side said it happened:
+ * the buyer could mark an order delivered for the seller, and there was no way back.
+ *
+ * The flow these tests drive is: buyer books the delivery → seller marks it dispatched → buyer
+ * confirms receipt, which is what closes the sale and hands the garment over. A buyer who declines
+ * returns it instead, and the garment stays where it was.
  */
 
 const wardrobeItem = (imageUrl: string, name: string) => ({
@@ -61,7 +64,29 @@ async function listingWithGarment(
   return response.body.data as { id: string };
 }
 
-describe('a completed sale or donation hands the garment over', () => {
+/** A sale with the buyer's delivery already booked. Returns the transaction id. */
+async function saleInProgress(seller: TestUser, buyer: TestUser, garmentName: string) {
+  const garment = await garmentInWardrobe(seller, garmentName);
+  const listing = await listingWithGarment(seller, garment.id, {
+    listingType: 'Sale',
+    price: 1800,
+  });
+  const purchase = await buyer
+    .auth(request(getApp()).post(`/api/marketplace/listings/${listing.id}/purchase`))
+    .send(address)
+    .expect(201);
+
+  return {
+    garmentId: garment.id,
+    listingId: listing.id,
+    transactionId: purchase.body.data.transactionId as string,
+  };
+}
+
+const setStatus = (user: TestUser, transactionId: string, status: string) =>
+  user.auth(request(getApp()).patch(`/api/transactions/${transactionId}/status`)).send({ status });
+
+describe('handover: a sale needs both sides', () => {
   beforeAll(async () => {
     await resetDatabase();
   });
@@ -70,69 +95,32 @@ describe('a completed sale or donation hands the garment over', () => {
     await prisma.$disconnect();
   });
 
-  it('gives the recipient the garment after a donation', async () => {
-    const giver = await createUser({ name: 'Giver' });
-    const recipient = await createUser({ name: 'Recipient' });
-    const garment = await garmentInWardrobe(giver, 'Donated Wool Coat');
-    const listing = await listingWithGarment(giver, garment.id, {
-      listingType: 'Donation',
-      donationNote: 'Happy to pass this on.',
-    });
-
-    const created = await recipient
-      .auth(request(getApp()).post('/api/requests'))
-      .send({ listingId: listing.id, message: 'I would wear this constantly.' })
-      .expect(201);
-
-    await giver
-      .auth(request(getApp()).patch(`/api/requests/${created.body.data.id}/status`))
-      .send({ status: 'Accepted' })
-      .expect(200);
-
-    const transactions = await giver.auth(request(getApp()).get('/api/transactions')).expect(200);
-    const transactionId = transactions.body.data[0].id as string;
-
-    await giver
-      .auth(request(getApp()).patch(`/api/transactions/${transactionId}/status`))
-      .send({ status: 'Completed' })
-      .expect(200);
-
-    const received = await recipient.auth(request(getApp()).get('/api/wardrobe')).expect(200);
-    const names = received.body.data.map((item: { name: string }) => item.name);
-    expect(names).toContain('Donated Wool Coat');
-
-    const receivedItem = received.body.data.find(
-      (item: { name: string }) => item.name === 'Donated Wool Coat',
-    );
-    expect(receivedItem.lifeCycleStatus).toBe('In wardrobe');
-
-    // The giver's own row stays for history, but has left the wardrobe.
-    const giverItems = await giver.auth(request(getApp()).get('/api/wardrobe')).expect(200);
-    const giverRow = giverItems.body.data.find((item: { id: string }) => item.id === garment.id);
-    expect(giverRow.lifeCycleStatus).toBe('Donated');
-    expect(giverItems.body.data.filter((item: { name: string }) => item.name === 'Donated Wool Coat'))
-      .toHaveLength(1);
-  });
-
-  it('gives the buyer the garment after a sale', async () => {
+  it('closes the sale only when the buyer confirms the dispatched order', async () => {
     const seller = await createUser({ name: 'Seller' });
     const buyer = await createUser({ name: 'Buyer' });
-    const garment = await garmentInWardrobe(seller, 'Sold Denim Jacket');
-    const listing = await listingWithGarment(seller, garment.id, {
-      listingType: 'Sale',
-      price: 1800,
-    });
+    const { transactionId } = await saleInProgress(seller, buyer, 'Sold Denim Jacket');
 
-    const purchase = await buyer
-      .auth(request(getApp()).post(`/api/marketplace/listings/${listing.id}/purchase`))
-      .send(address)
-      .expect(201);
-    const transactionId = purchase.body.data.transactionId as string;
+    // The buyer cannot close it before the seller has sent anything.
+    const early = await setStatus(buyer, transactionId, 'Completed').expect(409);
+    expect(early.body.message).toMatch(/not dispatched/i);
 
-    await seller
-      .auth(request(getApp()).patch(`/api/transactions/${transactionId}/status`))
-      .send({ status: 'Completed' })
-      .expect(200);
+    const dispatched = await setStatus(seller, transactionId, 'Dispatched').expect(200);
+    expect(dispatched.body.data.delivery.status).toBe('Dispatched');
+    expect(dispatched.body.data.status).toBe('Active');
+
+    // Nothing is collected or logged until the buyer confirms.
+    const buyerWardrobeBefore = await buyer.auth(request(getApp()).get('/api/wardrobe')).expect(200);
+    expect(buyerWardrobeBefore.body.data.map((item: { name: string }) => item.name)).not.toContain(
+      'Sold Denim Jacket',
+    );
+
+    // The seller cannot confirm receipt on the buyer's behalf either.
+    const bySeller = await setStatus(seller, transactionId, 'Completed').expect(403);
+    expect(bySeller.body.message).toMatch(/buyer/i);
+
+    const completed = await setStatus(buyer, transactionId, 'Completed').expect(200);
+    expect(completed.body.data.status).toBe('Completed');
+    expect(completed.body.data.delivery.status).toBe('Delivered');
 
     const received = await buyer.auth(request(getApp()).get('/api/wardrobe')).expect(200);
     const bought = received.body.data.find(
@@ -140,10 +128,77 @@ describe('a completed sale or donation hands the garment over', () => {
     );
     expect(bought).toBeDefined();
     expect(bought.lifeCycleStatus).toBe('In wardrobe');
+  });
+
+  it('returns the garment to the seller when the buyer declines a dispatched order', async () => {
+    const seller = await createUser({ name: 'Seller' });
+    const buyer = await createUser({ name: 'Buyer' });
+    const { garmentId, listingId, transactionId } = await saleInProgress(
+      seller,
+      buyer,
+      'Declined Linen Shirt',
+    );
+
+    await setStatus(seller, transactionId, 'Dispatched').expect(200);
+
+    const declined = await setStatus(buyer, transactionId, 'Cancelled').expect(200);
+    expect(declined.body.data.status).toBe('Cancelled');
+    expect(declined.body.data.delivery.status).toBe('Returned');
+
+    // The listing goes back up, and the seller still owns a wearable garment.
+    const listing = await seller
+      .auth(request(getApp()).get(`/api/marketplace/listings/${listingId}`))
+      .expect(200);
+    expect(listing.body.data.status).toBe('Active');
 
     const sellerItems = await seller.auth(request(getApp()).get('/api/wardrobe')).expect(200);
-    const sellerRow = sellerItems.body.data.find((item: { id: string }) => item.id === garment.id);
-    expect(sellerRow.lifeCycleStatus).toBe('Resold');
+    const sold = sellerItems.body.data.find((item: { id: string }) => item.id === garmentId);
+    expect(sold.lifeCycleStatus).not.toBe('Resold');
+
+    const buyerItems = await buyer.auth(request(getApp()).get('/api/wardrobe')).expect(200);
+    expect(
+      buyerItems.body.data.filter(
+        (item: { name: string }) => item.name === 'Declined Linen Shirt',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('refuses to dispatch an order twice, or to dispatch a donation', async () => {
+    const seller = await createUser({ name: 'Seller' });
+    const buyer = await createUser({ name: 'Buyer' });
+    const { transactionId } = await saleInProgress(seller, buyer, 'Twice Dispatched Tie');
+
+    await setStatus(seller, transactionId, 'Dispatched').expect(200);
+    const again = await setStatus(seller, transactionId, 'Dispatched').expect(409);
+    expect(again.body.message).toMatch(/already gone out/i);
+
+    // A donation is arranged face to face: it is completed in one step, not dispatched.
+    const giver = await createUser({ name: 'Giver' });
+    const recipient = await createUser({ name: 'Recipient' });
+    const garment = await garmentInWardrobe(giver, 'Donated Wool Coat');
+    const listing = await listingWithGarment(giver, garment.id, {
+      listingType: 'Donation',
+      donationNote: 'Happy to pass this on.',
+    });
+    const created = await recipient
+      .auth(request(getApp()).post('/api/requests'))
+      .send({ listingId: listing.id })
+      .expect(201);
+    await giver
+      .auth(request(getApp()).patch(`/api/requests/${created.body.data.id}/status`))
+      .send({ status: 'Accepted' })
+      .expect(200);
+
+    const transactions = await giver.auth(request(getApp()).get('/api/transactions')).expect(200);
+    const donationId = transactions.body.data[0].id as string;
+
+    await setStatus(giver, donationId, 'Dispatched').expect(400);
+    await setStatus(giver, donationId, 'Completed').expect(200);
+
+    const received = await recipient.auth(request(getApp()).get('/api/wardrobe')).expect(200);
+    expect(received.body.data.map((item: { name: string }) => item.name)).toContain(
+      'Donated Wool Coat',
+    );
   });
 
   it('does not hand the same garment over twice', async () => {
@@ -167,16 +222,8 @@ describe('a completed sale or donation hands the garment over', () => {
     const transactions = await giver.auth(request(getApp()).get('/api/transactions')).expect(200);
     const transactionId = transactions.body.data[0].id as string;
 
-    await giver
-      .auth(request(getApp()).patch(`/api/transactions/${transactionId}/status`))
-      .send({ status: 'Completed' })
-      .expect(200);
-
-    // Completing again is refused, so the receiver cannot accumulate copies of one garment.
-    await giver
-      .auth(request(getApp()).patch(`/api/transactions/${transactionId}/status`))
-      .send({ status: 'Completed' })
-      .expect(409);
+    await setStatus(giver, transactionId, 'Completed').expect(200);
+    await setStatus(giver, transactionId, 'Completed').expect(409);
 
     const received = await recipient.auth(request(getApp()).get('/api/wardrobe')).expect(200);
     expect(

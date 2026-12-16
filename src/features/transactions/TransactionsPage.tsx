@@ -86,6 +86,20 @@ export default function TransactionsPage() {
       toastError('Could not cancel the transaction', error instanceof Error ? error.message : 'Try again.'),
   });
 
+  const dispatchMutation = useMutation({
+    mutationFn: (id: string) => transactionService.dispatch(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.transactions });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
+      success('Marked as dispatched', 'The buyer confirms receipt, and that is what closes the sale.');
+    },
+    onError: (error) =>
+      toastError(
+        'Could not mark the order dispatched',
+        error instanceof Error ? error.message : 'Try again.',
+      ),
+  });
+
   const {
     register,
     handleSubmit,
@@ -294,30 +308,65 @@ export default function TransactionsPage() {
                       </div>
                     )}
 
-                    {transaction.status === 'Active' && isParticipant && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {transaction.type === 'Resale Interest' &&
-                          (!transaction.delivery || transaction.delivery.status === 'Cancelled') && (
+                    {transaction.status === 'Active' && isParticipant && (() => {
+                      /*
+                       * A sale is the only handover a courier carries, and it takes both people: the
+                       * seller sends it, the buyer confirms it arrived. Showing either action to the
+                       * other person is what let one side close a sale nobody had received.
+                       */
+                      const isSale = transaction.type === 'Resale Interest';
+                      const isSeller = transaction.ownerId === user?.id;
+                      const deliveryState = transaction.delivery?.status;
+                      const canAddAddress = isSale && !isSeller && !deliveryState;
+                      const canDispatch = isSale && isSeller && deliveryState === 'Due';
+                      const canConfirmReceipt = isSale && !isSeller && deliveryState === 'Dispatched';
+                      const canCompleteOffline = !isSale;
+                      const waitingOn =
+                        isSale && !canAddAddress && !canDispatch && !canConfirmReceipt
+                          ? isSeller
+                            ? 'Waiting for the buyer to confirm receipt.'
+                            : 'Waiting for the seller to mark the order dispatched.'
+                          : null;
+
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                          {canAddAddress && (
                             <Button size="sm" onClick={() => setAddressTarget(transaction)}>
                               <Truck className="h-3.5 w-3.5" aria-hidden />
                               Add delivery address
                             </Button>
                           )}
-                        <Button size="sm" onClick={() => setCompleteTarget(transaction)}>
-                          <Check className="h-3.5 w-3.5" aria-hidden />
-                          {transaction.type === 'Resale Interest'
-                            ? 'Mark delivered'
-                            : 'Mark as completed'}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => setCancelTarget(transaction)}>
-                          <CircleSlash className="h-3.5 w-3.5" aria-hidden />
-                          Cancel transaction
-                        </Button>
-                        <ButtonLink to="/app/requests" size="sm" variant="ghost">
-                          View request
-                        </ButtonLink>
-                      </div>
-                    )}
+                          {canDispatch && (
+                            <Button size="sm" onClick={() => dispatchMutation.mutate(transaction.id)}>
+                              <Truck className="h-3.5 w-3.5" aria-hidden />
+                              Mark dispatched
+                            </Button>
+                          )}
+                          {(canConfirmReceipt || canCompleteOffline) && (
+                            <Button size="sm" onClick={() => setCompleteTarget(transaction)}>
+                              <Check className="h-3.5 w-3.5" aria-hidden />
+                              {canConfirmReceipt ? 'Confirm receipt' : 'Mark as completed'}
+                            </Button>
+                          )}
+                          {(canCompleteOffline || canConfirmReceipt) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setCancelTarget(transaction)}
+                            >
+                              <CircleSlash className="h-3.5 w-3.5" aria-hidden />
+                              {canConfirmReceipt ? 'Decline and return it' : 'Cancel transaction'}
+                            </Button>
+                          )}
+                          {waitingOn && (
+                            <span className="text-2xs text-muted">{waitingOn}</span>
+                          )}
+                          <ButtonLink to="/app/requests" size="sm" variant="ghost">
+                            View request
+                          </ButtonLink>
+                        </div>
+                      );
+                    })()}
 
                     {transaction.status === 'Completed' && (
                       <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-forest-50 px-2.5 py-1.5 text-2xs text-forest-800">

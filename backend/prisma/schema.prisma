@@ -169,7 +169,9 @@ enum TransactionStatus {
 // DELIVERED = the cash was collected and the item handed over. CANCELLED = the order was called off.
 enum DeliveryStatus {
   DUE
+  DISPATCHED
   DELIVERED
+  RETURNED
   CANCELLED
 }
 
@@ -575,8 +577,9 @@ model Delivery {
 
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  deliveredAt DateTime?
-  cancelledAt DateTime?
+  dispatchedAt DateTime?
+  deliveredAt  DateTime?
+  cancelledAt  DateTime?
 
   transaction CircularTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   buyer       User                @relation("DeliveryBuyer", fields: [buyerId], references: [id], onDelete: Cascade)

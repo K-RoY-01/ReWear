@@ -89,6 +89,56 @@ export const transactionService = {
     return transactionForRequest(request);
   },
 
+  /**
+   * The seller saying the garment is on its way — the first half of a two-party handover.
+   *
+   * Nothing is collected and no activity is logged yet: the buyer confirming receipt is what closes
+   * the sale. Splitting the two is what stops one participant closing a handover for the other.
+   */
+  async dispatch(id: string): Promise<CircularTransaction> {
+    if (!config.isDemo) {
+      return resolveAssetUrl(
+        await apiClient.patch<CircularTransaction>(endpoints.transactions.status(id), {
+          status: 'Dispatched',
+        }),
+      );
+    }
+    await latency();
+    const me = currentUserId();
+    return writeDb((db) => {
+      const record = db.transactions.find((entry) => entry.id === id);
+      if (!record) throw new Error('That transaction no longer exists.');
+      if (record.type !== 'Resale Interest') {
+        throw new Error('Only a sale is dispatched. Other handovers are arranged between members.');
+      }
+      if (record.ownerId !== me) throw new Error('Only the seller can mark an order dispatched.');
+      if (record.status !== 'Active') throw new Error('This transaction is already closed.');
+
+      const delivery = db.deliveries.find((entry) => entry.transactionId === record.id);
+      if (!delivery) {
+        throw new Error('This order has no delivery booked yet. Ask the buyer for their address first.');
+      }
+      if (delivery.status !== 'Due') throw new Error('This order has already gone out.');
+
+      delivery.status = 'Dispatched';
+      delivery.dispatchedAt = nowIso();
+      record.delivery = { ...delivery };
+
+      db.notifications.unshift({
+        id: uid('notif'),
+        ownerId: delivery.buyerId,
+        type: 'sustainability',
+        title: 'On its way',
+        message: `Your order is on its way. Confirm when it arrives and ${delivery.currency} ${delivery.amount} is collected on delivery.`,
+        createdAt: nowIso(),
+        read: false,
+        href: '/app/transactions',
+      });
+
+      return { ...record };
+    });
+  },
+
   async complete(id: string): Promise<CircularTransaction> {
     if (!config.isDemo) {
       return resolveAssetUrl(
@@ -98,21 +148,32 @@ export const transactionService = {
       );
     }
     await latency();
+    const me = currentUserId();
     const txn = writeDb((db) => {
       const record = db.transactions.find((entry) => entry.id === id);
       if (!record) throw new Error('That transaction no longer exists.');
-      if (!record.participantIds.includes(currentUserId())) {
+      if (!record.participantIds.includes(me)) {
         throw new Error('Only participants can update this transaction.');
       }
       if (record.status !== 'Active') throw new Error('This transaction is already closed.');
 
       /*
-       * A sale only completes once a delivery is booked, because completing it is what records the
-       * cash being collected on arrival. An order with no address has nowhere to go.
+       * A sale closes in two steps: the seller hands the garment to the courier, then the buyer
+       * confirms it arrived. Before this, either side could mark an order delivered on the other's
+       * behalf, so a sale completed with nobody having received anything.
        */
       const delivery = db.deliveries.find((entry) => entry.transactionId === record.id);
-      if (record.type === 'Resale Interest' && delivery?.status !== 'Due') {
-        throw new Error('This order has no delivery booked yet. Ask the buyer for their address first.');
+      if (record.type === 'Resale Interest') {
+        if (!delivery) {
+          throw new Error(
+            'This order has no delivery booked yet. Ask the buyer for their address first.',
+          );
+        }
+        if (delivery.status === 'Due') throw new Error('The seller has not dispatched this order yet.');
+        if (delivery.status !== 'Dispatched') throw new Error('This order can no longer be completed.');
+        if (record.requesterId !== me) {
+          throw new Error('Only the buyer can confirm that the order arrived.');
+        }
       }
 
       record.status = 'Completed';
@@ -126,7 +187,7 @@ export const transactionService = {
       if (listing) listing.status = 'Completed';
 
       // The courier handed it over and the cash was collected.
-      if (delivery && delivery.status === 'Due') {
+      if (delivery && (delivery.status === 'Due' || delivery.status === 'Dispatched')) {
         delivery.status = 'Delivered';
         delivery.deliveredAt = nowIso();
         db.notifications.unshift({
@@ -263,17 +324,23 @@ export const transactionService = {
       if (record.status !== 'Active') throw new Error('This transaction is already closed.');
       record.status = 'Cancelled';
 
-      // Nothing will be delivered, and no cash is due.
+      /*
+       * An order the courier already left with is returned, not cancelled: the garment never reached
+       * the buyer, so the seller keeps it and the listing goes back up.
+       */
       const delivery = db.deliveries.find((entry) => entry.transactionId === record.id);
-      if (delivery && delivery.status === 'Due') {
-        delivery.status = 'Cancelled';
+      if (delivery && (delivery.status === 'Due' || delivery.status === 'Dispatched')) {
+        const returned = delivery.status === 'Dispatched';
+        delivery.status = returned ? 'Returned' : 'Cancelled';
         delivery.cancelledAt = nowIso();
         db.notifications.unshift({
           id: uid('notif'),
           ownerId: delivery.buyerId,
           type: 'request-status',
-          title: 'Delivery cancelled',
-          message: 'The sale was cancelled, so nothing will be delivered and no cash is due.',
+          title: returned ? 'Delivery returned' : 'Delivery cancelled',
+          message: returned
+            ? 'You declined the delivery, so the garment goes back to the seller and no cash is due.'
+            : 'The sale was cancelled, so nothing will be delivered and no cash is due.',
           createdAt: nowIso(),
           read: false,
           href: '/app/transactions',

@@ -412,7 +412,7 @@ export interface CircularTransaction {
 /*                                 Deliveries                                 */
 /* -------------------------------------------------------------------------- */
 
-export const DELIVERY_STATUSES = ['Due', 'Delivered', 'Cancelled'] as const;
+export const DELIVERY_STATUSES = ['Due', 'Dispatched', 'Delivered', 'Returned', 'Cancelled'] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
 
 /** Everything a courier needs. Free text, because that is what a real address is. */
@@ -440,6 +440,7 @@ export interface Delivery extends DeliveryAddress {
   currency: string;
   status: DeliveryStatus;
   createdAt: ISODate;
+  dispatchedAt?: ISODate | null;
   deliveredAt?: ISODate | null;
   cancelledAt?: ISODate | null;
   isSeed?: boolean;

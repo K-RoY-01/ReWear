@@ -11,7 +11,7 @@
  */
 import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
-import { conflict, forbidden, notFound } from '../utils/errors';
+import { badRequest, conflict, forbidden, notFound } from '../utils/errors';
 import { activityTypeForRequest } from '../utils/enums';
 import { serializeTransaction } from '../utils/serializers';
 import * as notificationService from './notification.service';
@@ -87,11 +87,24 @@ export async function complete(userId: string, id: string): Promise<CircularTran
     throw conflict('A cancelled transaction cannot be completed.');
   }
   /*
-   * A sale is only complete once it has actually been delivered: the cash is collected on arrival, so
-   * there is nothing to collect if the courier never went anywhere.
+   * A sale closes in two steps: the seller hands the garment to the courier, then the buyer confirms
+   * it arrived. Before this, either side could mark an order delivered on the other's behalf and the
+   * sale completed with nobody having received anything.
    */
-  if (transaction.transactionType === 'RESALE_INTEREST' && transaction.delivery?.status !== 'DUE') {
-    throw conflict('This order has no delivery booked yet. Ask the buyer for their address first.');
+  if (transaction.transactionType === 'RESALE_INTEREST') {
+    const deliveryStatus = transaction.delivery?.status;
+    if (!deliveryStatus) {
+      throw conflict('This order has no delivery booked yet. Ask the buyer for their address first.');
+    }
+    if (deliveryStatus === 'DUE') {
+      throw conflict('The seller has not dispatched this order yet.');
+    }
+    if (deliveryStatus !== 'DISPATCHED') {
+      throw conflict('This order can no longer be completed.');
+    }
+    if (transaction.participantId !== userId) {
+      throw forbidden('Only the buyer can confirm that the order arrived.');
+    }
   }
 
   const completedAt = new Date();
@@ -237,7 +250,54 @@ export async function complete(userId: string, id: string): Promise<CircularTran
       });
     }
 
-    return updated;
+    /*
+     * Re-read rather than returning the row from the update above: the delivery status changed
+     * inside this transaction, and a stale copy would tell the client the order never went out.
+     */
+    void updated;
+    return tx.circularTransaction.findUniqueOrThrow({ where: { id }, include });
+  });
+
+  return serializeTransaction(row);
+}
+
+/**
+ * The seller saying the garment has gone out — the first half of a two-party handover.
+ *
+ * Nothing is collected and no activity is logged here: the buyer confirming receipt is what closes
+ * the sale. Splitting the two is what stops one participant closing a handover for the other.
+ */
+export async function dispatch(userId: string, id: string): Promise<CircularTransaction> {
+  const transaction = await prisma.circularTransaction.findUnique({
+    where: { id },
+    include: {
+      listing: { select: { title: true } },
+      delivery: { select: { status: true } },
+    },
+  });
+  if (!transaction) throw notFound('That transaction no longer exists.');
+  if (transaction.ownerId !== userId && transaction.participantId !== userId) {
+    throw forbidden('You are not part of this transaction.');
+  }
+  if (transaction.transactionType !== 'RESALE_INTEREST') {
+    throw badRequest('Only a sale is dispatched. Other handovers are arranged between members.');
+  }
+  if (transaction.ownerId !== userId) {
+    throw forbidden('Only the seller can mark an order dispatched.');
+  }
+  if (transaction.status !== 'ACTIVE') {
+    throw conflict('This transaction is already closed.');
+  }
+  if (!transaction.delivery) {
+    throw conflict('This order has no delivery booked yet. Ask the buyer for their address first.');
+  }
+  if (transaction.delivery.status !== 'DUE') {
+    throw conflict('This order has already gone out.');
+  }
+
+  const row = await prisma.$transaction(async (tx) => {
+    await deliveryService.markDispatchedInTx(tx, transaction.id);
+    return tx.circularTransaction.findUniqueOrThrow({ where: { id }, include });
   });
 
   return serializeTransaction(row);
@@ -291,7 +351,12 @@ export async function cancel(userId: string, id: string): Promise<CircularTransa
       relatedEntityType: 'circular-transaction',
     });
 
-    return updated;
+    /*
+     * Re-read rather than returning the row from the update above: the delivery status changed
+     * inside this transaction, and a stale copy would tell the client the order never went out.
+     */
+    void updated;
+    return tx.circularTransaction.findUniqueOrThrow({ where: { id }, include });
   });
 
   return serializeTransaction(row);
