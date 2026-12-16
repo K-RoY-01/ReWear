@@ -105,6 +105,17 @@ export const requestService = {
       );
     }
 
+    /*
+     * An exchange is a swap, so both sides bring a garment. Without this the request could be accepted
+     * with nothing offered: the requester got the listing owner's garment, the owner got nothing, and
+     * their own item was retired.
+     */
+    if (input.listing.listingType === 'Exchange' && !input.offeredItemId) {
+      throw new RequestError(
+        'An exchange has to offer one of your own garments — a swap needs two. Pick the piece you are offering.',
+      );
+    }
+
     if (input.offerPrice !== undefined) {
       if (input.listing.listingType !== 'Sale') {
         throw new RequestError('Only sale listings can take a price offer.');

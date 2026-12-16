@@ -123,13 +123,35 @@ describe('end-to-end member journey', () => {
         location: 'Dhaka',
         images: [photo],
         exchangePreference: 'Open to knitwear or tops',
+        // A swap needs a garment from each side, so the listing points at Ayesha's overshirt.
+        wardrobeItemId: item.body.data.id,
+      })
+      .expect(201);
+
+    // Rahim's side of the swap.
+    const rahimCardigan = await rahim
+      .auth(request(getApp()).post('/api/wardrobe'))
+      .send({
+        name: 'Knit cardigan',
+        category: 'Tops',
+        color: 'Cream',
+        colorFamily: 'White',
+        pattern: 'Solid',
+        style: ['Classic'],
+        material: 'Wool',
+        condition: 'Good',
+        imageUrl: await fakeUpload(rahim.id),
       })
       .expect(201);
 
     // 7. Rahim requests it; Ayesha accepts; both complete the exchange.
     const exchange = await rahim
       .auth(request(getApp()).post('/api/requests'))
-      .send({ listingId: listing.body.data.id, message: 'I have a knit cardigan to swap.' })
+      .send({
+        listingId: listing.body.data.id,
+        message: 'I have a knit cardigan to swap.',
+        offeredItemId: rahimCardigan.body.data.id,
+      })
       .expect(201);
 
     await ayesha

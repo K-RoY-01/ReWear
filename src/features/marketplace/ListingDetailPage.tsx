@@ -480,11 +480,10 @@ export default function ListingDetailPage() {
             <Field
               label="Offer one of your items"
               htmlFor="offered-item"
-              optionalLabel="optional"
-              hint="The owner can see what you would swap in return."
+              hint="A swap needs two garments — pick the piece you would give in return."
             >
-              <Select id="offered-item" {...register('offeredItemId')}>
-                <option value="">No item offered yet</option>
+              <Select id="offered-item" required {...register('offeredItemId')}>
+                <option value="">Choose a garment to offer</option>
                 {(wardrobeQuery.data ?? []).map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name} ({item.category})
