@@ -8,9 +8,9 @@ passing run lives.
 
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
-| Backend integration and unit tests | 14 | 92 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 25 | 123 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **39** | **215** | | |
+| Backend integration and unit tests | 15 | 96 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
+| Frontend unit and component tests | 27 | 130 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **42** | **226** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -81,6 +81,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `sustainability.test.ts` | 9 | Score calculation, per-action caps, levels, disclaimer |
 | `outfits.test.ts` | 7 | Recommendation, rejected item identifiers, saved outfits |
 | `outfit-preview-garments.test.ts` | 4 | Preview garments: the cap of three, the `pending:` marker, and unowned `itemIds` |
+| `transaction-handover.test.ts` | 4 | Sale and donation both hand the garment over; a sale closes only when buyer confirms; a declined order returns it |
 | `wardrobe-analysis.test.ts` | 8 | Item CRUD, wear logging, analysis persistence, ownership |
 | `uploads.test.ts` | 4 | Type and size limits, upload-asset registry |
 | `provider-image.test.ts` | 5 | Image payload handling for the AI provider |
@@ -116,7 +117,8 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `outfit-one-per-slot.test.ts` | 7 | No outfit repeats a body slot: one bottom, one top, a dress instead of both, and a hand-picked garment keeps its slot |
 | `outfit-api-slot-repair.test.ts` | 4 | A live-model outfit with two pairs of trousers is repaired, not shown, and the user's own choice wins the slot |
 | `modal-focus.test.tsx` | 4 | Typing in a dialog never moves the caret, whatever the parent re-renders; Escape closes and focus is restored |
-| `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when it is delivered, and cancelling re-lists the item |
+| `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when the buyer confirms receipt, and cancelling re-lists the item |
+| `sale-two-party-handover.test.ts` | 4 | A sale needs both sides: dispatch by the seller, confirmation by the buyer, and a decline that returns the garment |
 | `dashboard-empty-state.test.tsx` | 3 | A new account sees an empty-wardrobe message and an add-item CTA, not a blank dashboard |
 
 ## What is not covered by automation
