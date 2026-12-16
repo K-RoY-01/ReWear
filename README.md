@@ -52,7 +52,7 @@ no unlabelled "AI" output. See [§17 Honesty rules](#17-honesty-rules-the-ui-and
 | **Backend** | Node 20 + Express + Prisma + PostgreSQL REST API (63 source files) |
 | **Auth** | Opaque session tokens, httpOnly cookie (or Bearer), bcrypt password hashing |
 | **AI** | OpenAI vision when configured, otherwise a clearly labelled local heuristic engine |
-| **Tests** | 92 backend integration tests (Supertest + Vitest), 123 frontend unit/component tests |
+| **Tests** | 96 backend integration tests (Supertest + Vitest), 130 frontend unit/component tests |
 
 Four features, no chatbot:
 
@@ -61,9 +61,11 @@ Four features, no chatbot:
 2. **Outfit Recommender** — recommend outfits built **only** from garments the user actually owns.
 3. **Circular Marketplace** — list, browse, request, accept, complete, cancel; exchange, donation,
    resale and repair service listing types. Sales support **Buy now, cash on delivery**: the buyer
-   enters an exact delivery address, the order reserves the listing, and the cash is collected when
-   the item arrives. ReWear never takes a payment. Browsing filters by **location as you type** —
-   a partial area name is enough, and the known cities appear as suggestions.
+   enters an exact delivery address, the order reserves the listing, the **seller marks it
+   dispatched**, and the **buyer confirms receipt** — only that second step records the cash
+   collected and hands the garment over. A buyer who declines returns it and the listing goes back
+   up. ReWear never takes a payment. Browsing filters by **location as you type** — a partial area
+   name is enough, and the known cities appear as suggestions.
 4. **Sustainability Dashboard** — activity ledger, score with published formula, achievements, and
    monthly history derived from real rows.
 
@@ -135,7 +137,9 @@ npm run dev        # no VITE_API_BASE_URL set → demo mode
 
 Demo mode runs the entire product against a seeded local dataset in `localStorage`. Every screen,
 including the analyzer and the marketplace state machine, works; nothing leaves the browser. It is
-explicitly labelled as demo throughout.
+labelled where the claim matters: the dashboard carries a demo banner, and seeded notifications and
+transactions carry a badge. Seeded garments and listings are not yet individually badged — issue
+#24.
 
 ### Scripts
 
@@ -639,7 +643,7 @@ clean demo.
 
 ```bash
 cd backend && npm test      # 84 integration tests
-npm test                    # 123 frontend tests
+npm test                    # 130 frontend tests
 ```
 
 Backend tests run against a **separate database** (`rewear_test`), prepared by
@@ -798,7 +802,7 @@ Current integration status is reported by `GET /api/health`, which returns `data
 - **Notifications are in-app only.** There is no email or push transport; the notification table and
   inbox are real, delivery beyond the app is not.
 - **The score is not a climate metric.** It measures in-app activity by design.
-- **No payment processing.** Sales are cash on delivery: the order stores the exact address, the amount to collect and whether it was delivered, but ReWear never handles money and no courier is booked.
+- **No payment processing.** Sales are cash on delivery: the order stores the exact address, the amount to collect, and the two handover steps — dispatched by the seller, received by the buyer. ReWear never handles money and no courier is booked.
 - **Single-tenant demo scale.** Rate limits, indexes and pagination are production-shaped, but the
   project has not been load-tested.
 

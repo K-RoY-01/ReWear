@@ -102,7 +102,9 @@ and cancelled as terminal states).
 
 **Do:** request the listing, then open `Requests` and `Transactions`.
 **Say:** a request is a record with a state, not an email; the transaction only exists once a
-request has been accepted. Nothing here can be fabricated by the interface.
+request has been accepted. On a sale the screen shows each person one action — the seller marks the
+order dispatched, the buyer confirms receipt — so neither side can close a handover for the other.
+Nothing here can be fabricated by the interface.
 
 ### 12. Sustainability dashboard — 60 s
 
@@ -142,6 +144,8 @@ code.
 - No carbon, water or waste figures — the product has none, by design.
 - No real payments — resale flow is modelled, not processed.
 - No admin console and no outbound email in this version. The SRS records both as gaps.
+- No timeout on a dispatched order — if the buyer never confirms, it stays open. There is no
+  scheduling job in this version, so say so rather than implying one.
 
 Saying one honest limitation out loud is worth more than glossing over it, and the SRS
 already documents each one.
