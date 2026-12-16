@@ -8,9 +8,9 @@ passing run lives.
 
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
-| Backend integration and unit tests | 15 | 96 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 27 | 130 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **42** | **226** | | |
+| Backend integration and unit tests | 16 | 101 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
+| Frontend unit and component tests | 28 | 135 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **44** | **236** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -82,6 +82,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `outfits.test.ts` | 7 | Recommendation, rejected item identifiers, saved outfits |
 | `outfit-preview-garments.test.ts` | 4 | Preview garments: the cap of three, the `pending:` marker, and unowned `itemIds` |
 | `transaction-handover.test.ts` | 4 | Sale and donation both hand the garment over; a sale closes only when buyer confirms; a declined order returns it |
+| `departed-garment-guards.test.ts` | 5 | An exchange cannot complete with one side empty; a departed garment cannot be worn or listed again |
 | `wardrobe-analysis.test.ts` | 8 | Item CRUD, wear logging, analysis persistence, ownership |
 | `uploads.test.ts` | 4 | Type and size limits, upload-asset registry |
 | `provider-image.test.ts` | 5 | Image payload handling for the AI provider |
@@ -119,6 +120,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `modal-focus.test.tsx` | 4 | Typing in a dialog never moves the caret, whatever the parent re-renders; Escape closes and focus is restored |
 | `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when the buyer confirms receipt, and cancelling re-lists the item |
 | `sale-two-party-handover.test.ts` | 4 | A sale needs both sides: dispatch by the seller, confirmation by the buyer, and a decline that returns the garment |
+| `departed-garment-guards.test.ts` | 5 | A swap refused with one side empty; a departed garment cannot be worn or listed again, and an owned one still can |
 | `dashboard-empty-state.test.tsx` | 3 | A new account sees an empty-wardrobe message and an add-item CTA, not a blank dashboard |
 
 ## What is not covered by automation
