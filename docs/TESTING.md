@@ -9,8 +9,8 @@ passing run lives.
 | Suite | Files | Tests | Framework | Needs |
 | --- | --- | --- | --- | --- |
 | Backend integration and unit tests | 14 | 92 | Vitest 2 + Supertest | PostgreSQL database `rewear_test` |
-| Frontend unit and component tests | 24 | 120 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
-| **Total** | **38** | **212** | | |
+| Frontend unit and component tests | 25 | 123 | Vitest 4 + Testing Library + jsdom | nothing (no network, no database) |
+| **Total** | **39** | **215** | | |
 
 Coverage where it matters most: the sustainability scoring rules (including every cap), the ownership
 and authorisation rules, the marketplace and request state machines, the AI provider failure paths and
@@ -117,6 +117,7 @@ failed, or the production build broke. A green tick means all three passed on a 
 | `outfit-api-slot-repair.test.ts` | 4 | A live-model outfit with two pairs of trousers is repaired, not shown, and the user's own choice wins the slot |
 | `modal-focus.test.tsx` | 4 | Typing in a dialog never moves the caret, whatever the parent re-renders; Escape closes and focus is restored |
 | `delivery-cod.test.ts` | 8 | Buy now captures an exact address; the order closes only when it is delivered, and cancelling re-lists the item |
+| `dashboard-empty-state.test.tsx` | 3 | A new account sees an empty-wardrobe message and an add-item CTA, not a blank dashboard |
 
 ## What is not covered by automation
 
