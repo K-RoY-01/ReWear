@@ -199,7 +199,11 @@ export default function AddClothingPage() {
                     </Chip>
                   ))}
                 </div>
-                {errors.style && <p className="field-error">{errors.style.message as string}</p>}
+                {errors.style && (
+                  <p className="field-error" role="alert">
+                    {errors.style.message as string}
+                  </p>
+                )}
               </div>
 
               <Field label="Notes" htmlFor="notes" error={errors.notes?.message} optionalLabel="optional" className="sm:col-span-2">

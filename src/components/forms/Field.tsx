@@ -1,4 +1,4 @@
-import { forwardRef, useId } from 'react';
+import { cloneElement, forwardRef, isValidElement, useId } from 'react';
 import { AlertCircle, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -43,9 +43,17 @@ export function Field({
           </label>
         </div>
       )}
-      {children}
+      {/*
+        The message lives below the control, so screen readers only hear it once, when it appears.
+        Linking it back means tabbing into a rejected field announces why it was rejected.
+      */}
+      {error && htmlFor && isValidElement(children)
+        ? cloneElement(children as React.ReactElement<{ 'aria-describedby'?: string }>, {
+            'aria-describedby': `${htmlFor}-error`,
+          })
+        : children}
       {error ? (
-        <p className="field-error" role="alert">
+        <p className="field-error" id={htmlFor ? `${htmlFor}-error` : undefined} role="alert">
           <AlertCircle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
           {error}
         </p>
