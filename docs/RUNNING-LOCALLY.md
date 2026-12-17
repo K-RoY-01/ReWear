@@ -317,6 +317,7 @@ Full walkthrough with the security rationale: [`GOOGLE-SIGN-IN.md`](./GOOGLE-SIG
 | Symptom | Cause and fix |
 | --- | --- |
 | `ENOENT … open '…\ReWear\package.json'` | Wrong folder. `npm start` must run inside `backend/` |
+| `'psql' is not recognized` | PostgreSQL is installed but its `bin` folder is not on PATH. Use SQL Shell from the Start menu, or run `"C:\Program Files\PostgreSQL\17\bin\psql.exe" -U postgres` |
 | `P1012 … URL must start with the protocol postgresql://` | `DATABASE_URL` is malformed or the key is doubled: `DATABASE_URL=DATABASE_URL=…` |
 | `P1001 Can't reach database server` | PostgreSQL is not running, or wrong port. Check the service / `systemctl status postgresql` |
 | `Invalid environment configuration` | A required value is missing or malformed. The console lists every offending field |
